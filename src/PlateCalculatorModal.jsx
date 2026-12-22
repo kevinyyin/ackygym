@@ -22,7 +22,8 @@ function Plate({ weight }) {
 // target from the form's current weight.
 function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
   const [weight, setWeight] = useState(String(initialWeight || ''))
-  const [barWeight, setBarWeight] = useState(String(STANDARD_SETUP[unit].bar))
+  // One per unit: a 20 kg bar isn't a 20 lb one after the unit is switched.
+  const [bars, setBars] = useState({ kg: String(STANDARD_SETUP.kg.bar), lb: String(STANDARD_SETUP.lb.bar) })
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -30,8 +31,8 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
   }
 
   const targetWeight = Number(weight) || 0
-  const bar = Number(barWeight) || 0
-  const { platesPerSide, achievedWeight, remainder } = calculatePlates(targetWeight, bar, STANDARD_SETUP[unit].plates)
+  const bar = Number(bars[unit]) || 0
+  const { platesPerSide, achievedWeight, exact } = calculatePlates(targetWeight, bar, STANDARD_SETUP[unit].plates)
 
   const leftSide = [...platesPerSide].reverse()
 
@@ -53,8 +54,8 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
           <input
             type="number"
             inputMode="decimal"
-            value={barWeight}
-            onChange={(e) => setBarWeight(e.target.value)}
+            value={bars[unit]}
+            onChange={(e) => setBars({ ...bars, [unit]: e.target.value })}
             className="mt-1.5 h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
         </label>
@@ -77,9 +78,11 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
       <div className="mt-4 flex flex-col gap-1 text-center">
         {platesPerSide.length === 0 ? (
           <p className="text-[15px] text-chalk-dim">
-            {targetWeight <= bar
-              ? `No plates needed — the bar alone is ${bar}${unit}.`
-              : 'Enter a target weight to calculate.'}
+            {targetWeight <= 0
+              ? 'Enter a target weight to calculate.'
+              : targetWeight < bar
+                ? `That’s lighter than the bar, which is ${bar} ${unit}.`
+                : `No plates needed. The bar alone is ${bar} ${unit}.`}
           </p>
         ) : (
           <p className="text-[15px] text-chalk-dim">
@@ -89,11 +92,9 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
             </span>
           </p>
         )}
-        {remainder > 0 && (
+        {!exact && targetWeight > bar && (
           <p className="text-caption text-chalk-dim">
-            {targetWeight}
-            {unit} isn't exactly achievable with these plates — closest is {achievedWeight}
-            {unit}.
+            These plates can’t make exactly {targetWeight} {unit}. The closest is {achievedWeight} {unit}.
           </p>
         )}
       </div>

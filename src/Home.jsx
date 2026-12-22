@@ -10,8 +10,8 @@ import { groupByUser, groupSetsByExercise } from './groupByUser'
 import { WEEKDAY_NAME } from './weekdays'
 import { getTodayDateString } from './dateUtils'
 import { logSet, recomputeIsPr, setsSettled } from './logSet'
-import { toDisplayWeight } from './weightUnits'
-import { TrophyIcon, RepeatIcon, PlusIcon } from './icons'
+import { formatSet } from './weightUnits'
+import { ChevronRightIcon, TrophyIcon, RepeatIcon, PlusIcon } from './icons'
 import SetActionsSheet from './SetActionsSheet'
 import ConfirmModal from './ConfirmModal'
 import UndoToast from './UndoToast'
@@ -21,6 +21,8 @@ import { useCachedState } from './pageCache'
 import { useSelection, toggled } from './useSelection'
 import SelectControls from './SelectControls'
 import { fetchExercises, fetchRoutines } from './library'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 const TODAYS_SETS_COLLAPSED_COUNT = 8
 // String ids are optimistic rows still saving (see handleLogSet).
@@ -30,6 +32,9 @@ function Home({
   session,
   profiles,
   schedule,
+  scheduleLoaded,
+  scheduleFailed,
+  onRetrySchedule,
   onError,
   showWaterTracker,
   showCreatineTracker,
@@ -61,25 +66,28 @@ function Home({
   // cache belongs to an earlier mount that can no longer swap in its real id,
   // so a refetch drops it (the saved set comes back in the data instead).
   const savingIdsRef = useRef(new Set())
+  const { failed, version, fail, retry } = useLoadRetry()
 
   useEffect(() => {
     async function loadExercises() {
       const { data, error } = await fetchExercises()
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setExercises(data)
     }
 
     loadExercises()
-  }, [onError, setExercises])
+  }, [version, onError, fail, setExercises])
 
   useEffect(() => {
     async function loadRoutines() {
       const { data, error } = await fetchRoutines()
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setRoutines(data)
@@ -87,7 +95,7 @@ function Home({
     }
 
     loadRoutines()
-  }, [onError, setRoutines, setRoutinesLoaded])
+  }, [version, onError, fail, setRoutines, setRoutinesLoaded])
 
   useEffect(() => {
     async function fetchTodaysSets() {
@@ -103,6 +111,7 @@ function Home({
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       // Keep rows still saving: a refetch that lands mid-save mustn't drop them.
@@ -111,7 +120,7 @@ function Home({
     }
 
     fetchTodaysSets()
-  }, [refreshKey, onError, setTodaysSets, setTodaysSetsLoaded])
+  }, [refreshKey, version, onError, fail, setTodaysSets, setTodaysSetsLoaded])
 
   const visibleTodaysSets = todaysSets.filter((s) => !isPending(s.id))
   const groupedSets = groupByUser(visibleTodaysSets, profiles, session.user.id, 'sets')
@@ -120,6 +129,8 @@ function Home({
     .filter((s) => s.user_id === session.user.id && !isSaving(s))
     .map((s) => s.id)
 
+  const planLoaded = scheduleLoaded && routinesLoaded
+  const loadFailed = (failed && !(routinesLoaded && todaysSetsLoaded)) || (scheduleFailed && !scheduleLoaded)
   const todayDayOfWeek = new Date().getDay()
   const todaysScheduleEntry = schedule.find(
     (s) => s.user_id === session.user.id && s.day_of_week === todayDayOfWeek
@@ -253,7 +264,17 @@ function Home({
   return (
     <div className="flex flex-col gap-3">
       {/* Mid-routine the routine card is the page; the day summary steps aside. */}
-      {!activeRoutine && (
+      {loadFailed && (
+        <LoadError
+          what="today"
+          onRetry={() => {
+            retry()
+            onRetrySchedule()
+          }}
+        />
+      )}
+      {!activeRoutine && !planLoaded && !loadFailed && <Skeleton className="h-[76px]" />}
+      {!activeRoutine && planLoaded && (
         <Card className="flex min-h-[76px] items-center justify-between gap-3 p-4">
           <div className="min-w-0">
             <h2 className="truncate text-headline text-chalk">
@@ -293,12 +314,10 @@ function Home({
       {routinesLoaded && routines.length === 0 && (
         <Link
           to="/train"
-          className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface p-4 shadow-[inset_0_1px_0_var(--card-highlight)] active:border-blue-500"
+          className="flex min-h-[52px] items-center justify-between gap-2 rounded-field bg-surface px-4 text-[15px] font-medium text-chalk active:bg-surface-2"
         >
-          <span className="text-sm font-medium text-chalk">No routines yet — set one up</span>
-          <span className="shrink-0 font-mono text-[11px] tracking-wide text-chalk-dim uppercase">
-            Open →
-          </span>
+          No routines yet. Set one up in Train.
+          <ChevronRightIcon className="h-4 w-4 shrink-0 text-chalk-dim" aria-hidden="true" />
         </Link>
       )}
 
@@ -355,12 +374,12 @@ function Home({
             />
           )}
           {showCreatineTracker && (
-            <CreatineTracker session={session} profiles={profiles} onError={onError} />
+            <CreatineTracker session={session} onError={onError} />
           )}
         </div>
       )}
 
-      <div className="mt-3 flex flex-col gap-3">
+      <div hidden={loadFailed && !todaysSetsLoaded} className="mt-3 flex flex-col gap-3">
         <div className="flex min-h-11 items-center justify-between gap-2 px-1">
           <h2 className="text-headline text-chalk">
             Today&apos;s sets
@@ -469,7 +488,7 @@ function Home({
 // keeps its own button because it's what you tap between sets.
 function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat }) {
   const saving = isSaving(set)
-  const label = `${toDisplayWeight(set.weight, weightUnit)} ${weightUnit} × ${set.reps}`
+  const label = formatSet(set, weightUnit)
   const name = `${set.exercises.name} set ${number}, ${label}`
   const rowClasses = 'flex min-h-12 min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left'
   const content = (

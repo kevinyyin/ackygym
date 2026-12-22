@@ -14,7 +14,10 @@ import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import { useSelection } from './useSelection'
 import { useModalFocusTrap } from './useModalFocusTrap'
+import { shrinkPhoto } from './shrinkPhoto'
 import SelectControls from './SelectControls'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 const BUCKET = 'progress-photos'
 const SIGNED_URL_TTL = 60 * 60
@@ -32,6 +35,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
   const [photosLoaded, setPhotosLoaded] = useCachedState('photos:photosLoaded', false)
   const [signedUrlByPath, setSignedUrlByPath] = useState({})
   const [refreshKey, setRefreshKey] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
   const [uploading, setUploading] = useState(false)
   const [viewingPhoto, setViewingPhoto] = useState(null)
   const [photoToDelete, setPhotoToDelete] = useState(null)
@@ -62,6 +66,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setPhotos(data)
@@ -69,7 +74,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
     }
 
     fetchPhotos()
-  }, [refreshKey, onError, setPhotos, setPhotosLoaded])
+  }, [refreshKey, version, onError, fail, setPhotos, setPhotosLoaded])
 
   useEffect(() => {
     if (photos.length === 0) return
@@ -83,6 +88,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       if (cancelled) return
@@ -99,7 +105,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
     return () => {
       cancelled = true
     }
-  }, [photos, onError])
+  }, [photos, onError, fail])
 
   useEffect(() => {
     if (!viewingPhoto) return
@@ -129,10 +135,18 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
     onError('')
     setUploading(true)
 
-    const ext = file.name.includes('.') ? file.name.split('.').pop() : 'jpg'
-    const path = `${userId}/${Date.now()}-${crypto.randomUUID()}.${ext}`
+    let photo
+    try {
+      photo = await shrinkPhoto(file)
+    } catch {
+      onError('That image couldn’t be read. Try a JPEG or PNG.')
+      setUploading(false)
+      return
+    }
 
-    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file)
+    const path = `${userId}/${Date.now()}-${crypto.randomUUID()}.jpg`
+
+    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, photo)
     if (uploadError) {
       onError(uploadError.message)
       setUploading(false)
@@ -269,7 +283,9 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
         </label>
       </Card>
 
-      {!photosLoaded ? (
+      {!photosLoaded && failed ? (
+        <LoadError what="your photos" onRetry={retry} />
+      ) : !photosLoaded ? (
         <div aria-busy="true" className="grid grid-cols-2 gap-3">
           <span className="sr-only">Loading</span>
           <Skeleton className="aspect-[4/5]" />

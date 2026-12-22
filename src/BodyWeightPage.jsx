@@ -1,3 +1,4 @@
+import { useReducer } from 'react'
 import Card from './Card'
 import { formatDate, formatRecentDate, getTodayDateString } from './dateUtils'
 import { roundWeight, toDisplayWeight, toStorageWeightKg } from './weightUnits'
@@ -22,7 +23,7 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
 
   const [latestOwnEntry, previousOwnEntry] = entries.filter((entry) => entry.user_id === userId)
   const summary = !entriesLoaded
-    ? 'Loading…'
+    ? '\u00a0'
     : latestOwnEntry
       ? [
           latestOwnEntry.date === getTodayDateString() ? 'Today' : formatRecentDate(latestOwnEntry.date),
@@ -39,6 +40,9 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
     .reverse()
     .map((entry) => ({ date: formatDate(entry.date), value: toDisplayWeight(entry.weight_kg, unit) }))
 
+  // The calculator saves its inputs to localStorage, which can't re-render this
+  // page by itself; this does, so the target below follows what's typed.
+  const [, rereadProfile] = useReducer((n) => n + 1, 0)
   let calorieTarget = null
   if (latestOwnEntry) {
     const stored = loadStoredProfile(userId)
@@ -111,7 +115,7 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
       />
 
       {showCalorieTracker && (
-        <CalorieCalculator userId={userId} latestWeightKg={latestOwnEntry?.weight_kg} unit={unit} />
+        <CalorieCalculator userId={userId} latestWeightKg={latestOwnEntry?.weight_kg} unit={unit} onProfileSaved={rereadProfile} />
       )}
 
       {showCalorieTracking && (

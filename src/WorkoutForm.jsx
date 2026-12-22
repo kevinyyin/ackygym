@@ -7,22 +7,32 @@ import PlateCalculatorModal from './PlateCalculatorModal'
 import ExercisePicker from './ExercisePicker'
 import Button from './Button'
 import { isValidSet } from './validation'
-import { toDisplayWeight, toStorageWeightKg, convertWeightInput } from './weightUnits'
+import { toDisplayWeight, typedWeightToKg, convertWeightInput } from './weightUnits'
 
 function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, onLogSet, onError }) {
   // Cached so a tab switch mid-workout doesn't reset the picked routine and exercise.
   const [routineId, setRoutineId] = useCachedState('workoutForm:routineId', '')
   const [exerciseId, setExerciseId] = useCachedState('workoutForm:exerciseId', '')
-  const [weight, setWeight] = useState('')
-  const [reps, setReps] = useState('')
+  // Cached with the exercise it was filled in for, so a tab switch keeps
+  // numbers you've typed. lastKg is the stored weight the field started from.
+  const [draft, setDraft] = useCachedState('workoutForm:draft', {
+    exerciseId: null,
+    weight: '',
+    reps: '',
+    lastKg: null,
+    unit: weightUnit,
+  })
+  const { weight, reps } = draft
   const [showCalculator, setShowCalculator] = useState(false)
   // Re-converts an in-progress weight value if the global unit is flipped in
-  // Settings while this form stays mounted underneath it — "adjust state
-  // during render" (React's recommended pattern), matching CalorieCalculator.jsx.
-  const [prevWeightUnit, setPrevWeightUnit] = useState(weightUnit)
-  if (prevWeightUnit !== weightUnit) {
-    setPrevWeightUnit(weightUnit)
-    setWeight((current) => convertWeightInput(current, prevWeightUnit, weightUnit))
+  // Settings — "adjust state during render" (React's recommended pattern),
+  // matching CalorieCalculator.jsx.
+  if (draft.unit !== weightUnit) {
+    setDraft({
+      ...draft,
+      weight: convertWeightInput(weight, draft.unit, weightUnit, draft.lastKg),
+      unit: weightUnit,
+    })
   }
   // Logging no longer waits on the save, so nothing is disabled while it runs;
   // this only swallows an accidental double tap. A ref, because both taps can
@@ -53,7 +63,7 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
   }
 
   useEffect(() => {
-    if (!selectedExerciseId) return
+    if (!selectedExerciseId || draft.exerciseId === Number(selectedExerciseId)) return
 
     let cancelled = false
 
@@ -66,20 +76,23 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
         return
       }
 
-      setWeight(data ? String(toDisplayWeight(data.weight, weightUnit)) : '')
-      setReps(data ? String(data.reps) : '')
+      setDraft(({ unit }) => ({
+        exerciseId: Number(selectedExerciseId),
+        weight: data ? String(toDisplayWeight(data.weight, unit)) : '',
+        reps: data ? String(data.reps) : '',
+        lastKg: data?.weight ?? null,
+        unit,
+      }))
     }
 
     loadLastSet()
     return () => {
       cancelled = true
     }
-    // weightUnit is read but deliberately excluded: this effect should only
-    // re-fetch when the selected exercise changes, not re-run (and discard
-    // any in-progress typed value) when the unit is flipped — that case is
-    // handled separately above by re-converting the current `weight` state.
+    // draft is read but deliberately excluded: this effect should only run when
+    // the selected exercise changes, not on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedExerciseId, userId, onError])
+  }, [selectedExerciseId, userId, onError, setDraft])
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -92,7 +105,7 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
     onLogSet({
       exerciseId: Number(selectedExerciseId),
       exerciseName: exercise?.name ?? '',
-      weight: toStorageWeightKg(weight, weightUnit),
+      weight: typedWeightToKg(weight, weightUnit, draft.lastKg),
       reps: Number(reps),
     })
   }
@@ -154,7 +167,7 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
               min="0"
               step="any"
               value={weight}
-              onChange={(e) => setWeight(e.target.value)}
+              onChange={(e) => setDraft({ ...draft, weight: e.target.value })}
               placeholder="0"
               required
               className={`${numberClasses} pr-11 max-[350px]:text-[18px]`}
@@ -178,7 +191,7 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
             min="1"
             step="1"
             value={reps}
-            onChange={(e) => setReps(e.target.value)}
+            onChange={(e) => setDraft({ ...draft, reps: e.target.value })}
             placeholder="0"
             required
             className={numberClasses}

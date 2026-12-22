@@ -3,7 +3,7 @@ import Sheet from './Sheet'
 import Button from './Button'
 import { NoteIcon, PencilIcon, RepeatIcon, TrashIcon } from './icons'
 import { isValidSet } from './validation'
-import { toDisplayWeight, toStorageWeightKg } from './weightUnits'
+import { formatSet, toDisplayWeight, typedWeightToKg } from './weightUnits'
 
 const FIELD =
   'w-full min-w-0 rounded-field bg-surface-2 px-4 text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
@@ -17,7 +17,7 @@ function SetActionsSheet({ open, target, openCount, weightUnit, onClose, onRepea
     <Sheet
       open={open}
       onClose={onClose}
-      title={set && `${toDisplayWeight(set.weight, weightUnit)} ${weightUnit} × ${set.reps}`}
+      title={set && formatSet(set, weightUnit)}
       subtitle={set && `${set.exercises.name}, set ${target.number}`}
     >
       {set && (
@@ -37,21 +37,15 @@ function SetActionsSheet({ open, target, openCount, weightUnit, onClose, onRepea
 }
 
 function SetActions({ set, weightUnit, onRepeat, onEdit, onSaveNote, onDelete }) {
-  const initialWeight = String(toDisplayWeight(set.weight, weightUnit))
   const [view, setView] = useState('menu')
-  const [weight, setWeight] = useState(initialWeight)
+  const [weight, setWeight] = useState(String(toDisplayWeight(set.weight, weightUnit)))
   const [reps, setReps] = useState(String(set.reps))
   const [note, setNote] = useState(set.note ?? '')
 
   function handleEdit(e) {
     e.preventDefault()
     if (!isValidSet({ weight, reps })) return
-    onEdit({
-      // An untouched weight keeps its stored value: a trip through the rounded
-      // display unit would shift it slightly, enough to fake a PR.
-      weight: weight === initialWeight ? set.weight : toStorageWeightKg(weight, weightUnit),
-      reps: Number(reps),
-    })
+    onEdit({ weight: typedWeightToKg(weight, weightUnit, set.weight), reps: Number(reps) })
   }
 
   return (
@@ -95,7 +89,7 @@ function SetActions({ set, weightUnit, onRepeat, onEdit, onSaveNote, onDelete })
               />
             </label>
           </div>
-          <Button type="submit" variant="accent" disabled={weight === '' || !isValidSet({ weight, reps })}>
+          <Button type="submit" variant="accent" disabled={!isValidSet({ weight, reps })}>
             Save set
           </Button>
         </form>

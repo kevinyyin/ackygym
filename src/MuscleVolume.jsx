@@ -7,6 +7,8 @@ import { sortMuscleGroups } from './muscleGroupOrder'
 import { getDateDaysAgoString } from './dateUtils'
 import Skeleton from './Skeleton'
 import { usePersistedState } from './usePersistedState'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 const RANGE_OPTIONS = [
   { days: 7, pillLabel: '7D', summaryLabel: 'last 7 days' },
@@ -41,9 +43,9 @@ function MuscleVolume({ userId, onError }) {
   const [rangeDays, setRangeDays] = usePersistedState('gym-tracker:muscle-volume-range-days', 7, (days) =>
     RANGE_OPTIONS.some((o) => o.days === days)
   )
-  const [workoutCount, setWorkoutCount] = useState(0)
   const [sets, setSets] = useState(null)
   const [expanded, setExpanded] = useState(false)
+  const { failed, version, fail, retry } = useLoadRetry()
 
   useEffect(() => {
     let cancelled = false
@@ -51,34 +53,31 @@ function MuscleVolume({ userId, onError }) {
     async function load() {
       const cutoff = getDateDaysAgoString(rangeDays - 1)
 
-      const [workoutsResult, setsResult] = await Promise.all([
-        supabase.from('workouts').select('id').eq('user_id', userId).gte('date', cutoff),
-        supabase
-          .from('sets')
-          .select(
-            'id, workouts!inner(date), exercises(exercise_muscles(muscle, role, muscle_groups(label)))'
-          )
-          .eq('user_id', userId)
-          .gte('workouts.date', cutoff),
-      ])
+      const { data, error } = await supabase
+        .from('sets')
+        .select('id, workouts!inner(date), exercises(exercise_muscles(muscle, role, muscle_groups(label)))')
+        .eq('user_id', userId)
+        .gte('workouts.date', cutoff)
 
       if (cancelled) return
 
-      if (workoutsResult.error || setsResult.error) {
-        onError((workoutsResult.error ?? setsResult.error).message)
+      if (error) {
+        onError(error.message)
+        fail()
         return
       }
 
-      setWorkoutCount(workoutsResult.data.length)
-      setSets(setsResult.data)
+      setSets(data)
     }
 
     load()
     return () => {
       cancelled = true
     }
-  }, [userId, rangeDays, onError])
+  }, [userId, rangeDays, version, onError, fail])
 
+  // From the sets, not the workouts table: a day whose sets were all deleted still has a workout row.
+  const workoutCount = new Set(sets?.map((set) => set.workouts.date)).size
   const volume = sets === null ? [] : aggregateVolume(sets)
   const volumeByCount = [...volume].sort(
     (a, b) => b.primarySets + b.secondarySets - (a.primarySets + a.secondarySets)
@@ -103,12 +102,16 @@ function MuscleVolume({ userId, onError }) {
         </div>
       </div>
 
-      <p className="mt-1 text-[15px] text-chalk-dim">
-        <span className="font-semibold tabular-nums text-chalk">{workoutCount}</span>{' '}
-        {workoutCount === 1 ? 'workout' : 'workouts'} · {summaryLabel}
-      </p>
+      {sets && (
+        <p className="mt-1 text-[15px] text-chalk-dim">
+          <span className="font-semibold tabular-nums text-chalk">{workoutCount}</span>{' '}
+          {workoutCount === 1 ? 'workout' : 'workouts'} · {summaryLabel}
+        </p>
+      )}
 
-      {sets === null ? (
+      {sets === null && failed ? (
+        <LoadError what="your muscle volume" onRetry={retry} />
+      ) : sets === null ? (
         <div aria-busy="true" className="mt-3 flex flex-col gap-2">
           <span className="sr-only">Loading</span>
           <Skeleton tone="surface-2" className="h-11 rounded-field" />

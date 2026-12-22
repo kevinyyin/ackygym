@@ -57,12 +57,14 @@ function TimerPanel({ timer }) {
           min="1"
           value={customValue}
           onChange={(e) => setCustomValue(e.target.value)}
-          placeholder="Custom seconds"
-          className="w-full min-w-0 rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-sm text-chalk placeholder:text-chalk-dim focus:border-blue-500 focus:outline-none"
+          placeholder="Custom, seconds"
+          aria-label="Custom rest in seconds"
+          required
+          className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
         />
         <button
           type="submit"
-          className="shrink-0 rounded-md border border-line bg-surface-2 px-4 py-2 font-body text-sm font-semibold text-chalk-dim active:border-blue-500 active:text-blue-400"
+          className="h-11 shrink-0 rounded-full bg-surface-2 px-6 text-[15px] font-semibold text-chalk"
         >
           Set
         </button>

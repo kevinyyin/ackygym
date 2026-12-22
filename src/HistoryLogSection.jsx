@@ -11,6 +11,8 @@ import ConfirmDeleteButton from './ConfirmDeleteButton'
 import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import HistoryChartModal from './HistoryChartModal'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 const COLLAPSED_COUNT = 3
 
@@ -42,6 +44,7 @@ function HistoryLogSection({
   const [entriesLoaded, setEntriesLoaded] = useCachedState(`history:${tableName}:entriesLoaded`, false)
   const [inputValue, setInputValue] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
   const [chartGroup, setChartGroup] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
@@ -61,6 +64,7 @@ function HistoryLogSection({
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setEntries(data)
@@ -74,7 +78,7 @@ function HistoryLogSection({
     // logs), so they're deliberately excluded to avoid an unstable-callback
     // identity (onEntriesChange) causing a refetch loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey, onError])
+  }, [refreshKey, version, onError, fail])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -206,7 +210,9 @@ function HistoryLogSection({
 
       <div className="mt-2 flex flex-col gap-3">
         <h2 className="px-1 text-headline text-chalk">History</h2>
-        {!entriesLoaded ? (
+        {!entriesLoaded && failed ? (
+          <LoadError what={`the ${chartLabel.toLowerCase()} history`} onRetry={retry} />
+        ) : !entriesLoaded ? (
           <div aria-busy="true" className="flex flex-col gap-3">
             <span className="sr-only">Loading</span>
             <Skeleton className="h-16" />

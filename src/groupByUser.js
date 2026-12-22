@@ -37,7 +37,8 @@ export function groupByUser(rows, profiles, currentUserId, itemsKey = 'items') {
   return [...groupBy(rows, (row) => row.user_id)]
     .map(([userId, items]) => ({
       userId,
-      name: profileByUserId[userId] ? displayName(profileByUserId[userId]) : userId,
+      // Profiles can land after the rows do; a raw user id is no name to show meanwhile.
+      name: profileByUserId[userId] ? displayName(profileByUserId[userId]) : '…',
       [itemsKey]: items,
     }))
     .sort((a, b) => {

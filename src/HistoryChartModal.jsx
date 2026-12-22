@@ -19,7 +19,6 @@ function HistoryChartModal({ group, getValue, formatTooltip, referenceValue, onC
             <TrendChart
               className="h-56 w-full"
               data={chartData}
-              yDomain={['auto', 'auto']}
               formatTooltip={formatTooltip}
               referenceValue={referenceValue}
             />

@@ -16,6 +16,8 @@ import { toDisplayWeight } from './weightUnits'
 import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import { fetchExercises } from './library'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 import { fetchAll } from './fetchAll'
 import { normalizeExerciseName } from './normalizeExerciseName'
 
@@ -58,7 +60,8 @@ const COLLAPSED_COUNT = 8
 function LiftsPage({ profiles, userId, weightUnit, onError }) {
   const [exercises, setExercises] = useCachedState('lifts:exercises', [])
   const [exercisesLoaded, setExercisesLoaded] = useCachedState('lifts:exercisesLoaded', false)
-  const [bestSets, setBestSets] = useState(new Map())
+  const [bestSets, setBestSets] = useCachedState('lifts:bestSets', null)
+  const { failed, version, fail, retry } = useLoadRetry()
   const [selectedExercise, setSelectedExercise] = useState(null)
   const [expandedUpper, setExpandedUpper] = useState(false)
   const [expandedLower, setExpandedLower] = useState(false)
@@ -75,6 +78,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setExercises(data)
@@ -82,7 +86,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
     }
 
     loadExercises()
-  }, [exercisesVersion, onError, setExercises, setExercisesLoaded])
+  }, [exercisesVersion, version, onError, fail, setExercises, setExercisesLoaded])
 
   // Resolves to whether the sheet can leave rename mode.
   async function handleRenameExercise(exercise, name) {
@@ -173,6 +177,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
 
@@ -202,7 +207,23 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
     }
 
     fetchBestSets()
-  }, [setsVersion, onError])
+  }, [setsVersion, version, onError, fail, setBestSets])
+
+  if (!exercisesLoaded || !bestSets) {
+    if (failed) return <LoadError what="your exercises" onRetry={retry} />
+    return (
+      <div aria-busy="true" className="flex flex-col gap-5">
+        <span className="sr-only">Loading</span>
+        <Skeleton className="h-11 rounded-field" />
+        <div className="grid grid-cols-2 gap-3">
+          <Skeleton className="h-44" />
+          <Skeleton className="h-44" />
+          <Skeleton className="h-44" />
+          <Skeleton className="h-44" />
+        </div>
+      </div>
+    )
+  }
 
   const rows = sortProfilesSelfFirst(profiles, userId)
 
@@ -239,9 +260,9 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
                 {entry ? (
                   <>
                     <span className="text-[20px] leading-tight font-semibold tabular-nums text-chalk">
-                      {toDisplayWeight(entry.weight, weightUnit)}
+                      {entry.weight === 0 ? entry.reps : toDisplayWeight(entry.weight, weightUnit)}
                       <span className="ml-1 text-caption font-normal text-chalk-dim">
-                        {weightUnit} × {entry.reps}
+                        {entry.weight === 0 ? 'reps' : `${weightUnit} × ${entry.reps}`}
                       </span>
                     </span>
                     <span className="text-caption text-chalk-dim">{formatDate(entry.date)}</span>
@@ -303,60 +324,47 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
 
   return (
     <>
-      {!exercisesLoaded ? (
-        <div aria-busy="true" className="flex flex-col gap-5">
-          <span className="sr-only">Loading</span>
-          <Skeleton className="h-11 rounded-field" />
-          <div className="grid grid-cols-2 gap-3">
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
-          </div>
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="px-1 text-caption text-chalk-dim">
+            Your all-time best set per exercise, and how it compares to everyone else’s.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            aria-haspopup="dialog"
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-blue-500 pr-5 pl-4 text-[15px] font-semibold text-onblue active:bg-blue-600"
+          >
+            <PlusIcon className="h-4 w-4" aria-hidden="true" />
+            Add exercise
+          </button>
         </div>
-      ) : (
-        <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="px-1 text-caption text-chalk-dim">
-              Your all-time best set per exercise, and how it compares to everyone else’s.
-            </p>
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              aria-haspopup="dialog"
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-blue-500 pr-5 pl-4 text-[15px] font-semibold text-onblue active:bg-blue-600"
-            >
-              <PlusIcon className="h-4 w-4" aria-hidden="true" />
-              Add exercise
-            </button>
-          </div>
-          {libraryExercises.length > 0 && (
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search exercises"
-              aria-label="Search exercises"
-              autoComplete="off"
-              className="h-11 w-full min-w-0 rounded-field bg-surface px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            />
-          )}
-          {libraryExercises.length === 0 ? (
-            <Card className="p-4">
-              <p className="text-[15px] text-chalk-dim">No exercises yet. Add one to start tracking your best sets.</p>
-            </Card>
-          ) : isSearching && visibleExercises.length === 0 ? (
-            <Card className="p-4">
-              <p className="text-[15px] text-chalk-dim">No exercises match “{search.trim()}”.</p>
-            </Card>
-          ) : (
-            <>
-              {renderSection('Upper body', upperExercises, expandedUpper, setExpandedUpper, isSearching)}
-              {renderSection('Lower body', lowerExercises, expandedLower, setExpandedLower, isSearching)}
-            </>
-          )}
-        </div>
-      )}
+        {libraryExercises.length > 0 && (
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search exercises"
+            aria-label="Search exercises"
+            autoComplete="off"
+            className="h-11 w-full min-w-0 rounded-field bg-surface px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          />
+        )}
+        {libraryExercises.length === 0 ? (
+          <Card className="p-4">
+            <p className="text-[15px] text-chalk-dim">No exercises yet. Add one to start tracking your best sets.</p>
+          </Card>
+        ) : isSearching && visibleExercises.length === 0 ? (
+          <Card className="p-4">
+            <p className="text-[15px] text-chalk-dim">No exercises match “{search.trim()}”.</p>
+          </Card>
+        ) : (
+          <>
+            {renderSection('Upper body', upperExercises, expandedUpper, setExpandedUpper, isSearching)}
+            {renderSection('Lower body', lowerExercises, expandedLower, setExpandedLower, isSearching)}
+          </>
+        )}
+      </div>
 
       <ExerciseDetailModal
         exercise={selectedExercise}

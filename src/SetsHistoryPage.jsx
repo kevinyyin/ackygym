@@ -5,11 +5,13 @@ import Card from './Card'
 import ExercisePicker from './ExercisePicker'
 import WorkoutDayModal from './WorkoutDayModal'
 import { getDateDaysAgoString, getTodayDateString, formatDate } from './dateUtils'
-import { toDisplayWeight } from './weightUnits'
+import { formatSet } from './weightUnits'
 import { TrophyIcon, ChevronRightIcon } from './icons'
 import Skeleton from './Skeleton'
 import { groupSetsByDate } from './groupByUser'
 import { byDateThenId } from './logSet'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 // Cross-day, cross-exercise browsing of the current user's own logged sets —
 // unlike Calendar (one day at a time) or Lifts (one exercise at a time),
@@ -23,19 +25,21 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
   const [results, setResults] = useState(null)
   const [viewingDate, setViewingDate] = useState(null)
   const [resultsVersion, setResultsVersion] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
 
   useEffect(() => {
     async function fetchExercises() {
       const { data, error } = await supabase.from('exercises').select('id, name').order('name')
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setExercises(data)
     }
 
     fetchExercises()
-  }, [onError])
+  }, [version, onError, fail])
 
   useEffect(() => {
     let cancelled = false
@@ -56,19 +60,21 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
 
-      // Sorted client-side, newest first — `.order(col, { foreignTable })`
-      // is a no-op on this project's PostgREST version, see lastSet.js.
-      setResults([...data].sort((a, b) => byDateThenId(b, a)))
+      // Newest day first, sets within a day in the order they were logged.
+      // Sorted client-side — `.order(col, { foreignTable })` is a no-op on this
+      // project's PostgREST version, see lastSet.js.
+      setResults([...data].sort((a, b) => (a.workouts.date === b.workouts.date ? a.id - b.id : byDateThenId(b, a))))
     }
 
     fetchResults()
     return () => {
       cancelled = true
     }
-  }, [userId, exerciseFilter, startDate, endDate, resultsVersion, onError])
+  }, [userId, exerciseFilter, startDate, endDate, resultsVersion, version, onError, fail])
 
   const dateGroups = results ? groupSetsByDate(results) : null
 
@@ -122,7 +128,9 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
           </div>
         </Card>
 
-        {dateGroups === null ? (
+        {dateGroups === null && failed ? (
+          <LoadError what="your history" onRetry={retry} />
+        ) : dateGroups === null ? (
           <div aria-busy="true" className="flex flex-col gap-3">
             <span className="sr-only">Loading</span>
             <Skeleton className="h-36" />
@@ -152,7 +160,7 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
                   <li key={set.id} className="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
                     <span className="min-w-0 flex-1 truncate text-[15px] text-chalk">{set.exercises.name}</span>
                     <span className="flex shrink-0 items-center gap-1.5 text-[15px] tabular-nums text-chalk-dim">
-                      {toDisplayWeight(set.weight, weightUnit)} {weightUnit} × {set.reps}
+                      {formatSet(set, weightUnit)}
                       {set.is_pr && (
                         <TrophyIcon className="h-3.5 w-3.5 shrink-0 text-amber" aria-label="New PR" />
                       )}
