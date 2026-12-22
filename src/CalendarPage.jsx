@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { fetchAll } from './fetchAll'
-import { WEEKDAY_SHORT } from './weekdays'
+import { WEEKDAY_ORDER, WEEKDAY_SHORT } from './weekdays'
 import { toDateString, formatDate } from './dateUtils'
 import { displayName } from './displayName'
 import { sortProfilesSelfFirst } from './groupByUser'
@@ -14,11 +14,19 @@ import { ChevronLeftIcon, ChevronRightIcon } from './icons'
 import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import { usePersistedState } from './usePersistedState'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
-const DOT_COLORS = ['bg-blue-400', 'bg-emerald', 'bg-amber', 'bg-purple']
+// One colour per person, for their dot and (through .heat) their shading.
+const PERSON_COLORS = [
+  '[--person:var(--color-blue-400)]',
+  '[--person:var(--color-emerald)]',
+  '[--person:var(--color-amber)]',
+  '[--person:var(--color-purple)]',
+]
 const VIEW_SEGMENTS = [
   { key: 'heatmap', label: 'Heatmap' },
-  { key: 'month', label: 'Calendar' },
+  { key: 'month', label: 'Month' },
 ]
 
 const WEEKS_COUNT = 53
@@ -29,14 +37,14 @@ const COLUMN_PITCH_PX = CELL_PX + GAP_PX
 const LEVEL_COUNT = 4
 const LABELED_WEEKDAYS = new Set([1, 3, 5]) // Mon, Wed, Fri
 
-// Contribution grid spans the trailing 53 weeks (Sun..Sat columns) ending
-// on the Saturday of the current week, matching GitHub's contribution graph.
+// Contribution grid spans the trailing 53 weeks (Mon..Sun columns) ending on
+// the Sunday of the current week.
 function getContributionRange() {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
   const endOfWeek = new Date(today)
-  endOfWeek.setDate(today.getDate() + (6 - today.getDay()))
+  endOfWeek.setDate(today.getDate() + ((7 - today.getDay()) % 7))
 
   const start = new Date(endOfWeek)
   start.setDate(endOfWeek.getDate() - (DAYS_COUNT - 1))
@@ -56,7 +64,7 @@ function buildDateScaffold(start, today) {
       days.push({
         date,
         dateStr: toDateString(date),
-        dayOfWeek: d,
+        dayOfWeek: date.getDay(),
         isFuture: date > today,
       })
     }
@@ -117,7 +125,7 @@ function startOfMonth(date) {
   return new Date(date.getFullYear(), date.getMonth(), 1)
 }
 
-// Sun-first 6-row grid for the given month, padded with nulls so every row
+// Mon-first 6-row grid for the given month, padded with nulls so every row
 // has 7 cells — a familiar "regular calendar" layout, as opposed to the
 // GitHub-style contribution grid above.
 function buildMonthScaffold(monthCursor, today) {
@@ -127,7 +135,7 @@ function buildMonthScaffold(monthCursor, today) {
   const todayStr = toDateString(today)
 
   const cells = []
-  for (let i = 0; i < new Date(year, month, 1).getDay(); i++) cells.push(null)
+  for (let i = 0; i < WEEKDAY_ORDER.indexOf(new Date(year, month, 1).getDay()); i++) cells.push(null)
   for (let day = 1; day <= daysInMonth; day++) {
     const date = new Date(year, month, day)
     const dateStr = toDateString(date)
@@ -161,7 +169,7 @@ function ContributionGraph({ weeks, monthLabels, onWeekClick }) {
   return (
     <div className="flex gap-1.5">
       <div className="flex shrink-0 flex-col gap-[3px] pt-[16px]">
-        {[0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => (
+        {WEEKDAY_ORDER.map((dayOfWeek) => (
           <div
             key={dayOfWeek}
             style={{ height: CELL_PX }}
@@ -188,7 +196,7 @@ function ContributionGraph({ weeks, monthLabels, onWeekClick }) {
 
           <div className="flex gap-[3px]">
             {/* 13px days are an overview, not targets: a tap anywhere in a week's
-                column opens that month in the Calendar view, where days are
+                column opens that month in the Month view, where days are
                 full-size. Pointer-only; keyboard users switch views directly. */}
             {weeks.map((week, weekIndex) => {
               const lastPastDay = week.filter((day) => !day.isFuture).at(-1)
@@ -224,9 +232,9 @@ function MonthGrid({ weeks, onDayClick }) {
   return (
     <div className="-mx-2 flex flex-col gap-1">
       <div className="grid grid-cols-7 gap-x-0.5">
-        {WEEKDAY_SHORT.map((label, i) => (
-          <div key={i} className="text-center text-caption text-chalk-dim">
-            {label}
+        {WEEKDAY_ORDER.map((dayOfWeek) => (
+          <div key={dayOfWeek} className="text-center text-caption text-chalk-dim">
+            {WEEKDAY_SHORT[dayOfWeek]}
           </div>
         ))}
       </div>
@@ -274,8 +282,9 @@ function MonthGrid({ weeks, onDayClick }) {
 function CalendarPage({ profiles, userId, weightUnit, onError }) {
   const [dayDataByUser, setDayDataByUser] = useCachedState('calendar:dayDataByUser', new Map())
   const [setsLoaded, setSetsLoaded] = useCachedState('calendar:setsLoaded', false)
-  const [scheduleMap, setScheduleMap] = useCachedState('calendar:scheduleMap', new Map())
+  const [scheduleMap, setScheduleMap] = useCachedState('calendar:scheduleMap', null)
   const [setsVersion, setSetsVersion] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
   const [viewingDate, setViewingDate] = useState(null)
   const [viewMode, setViewMode] = usePersistedState('calendarViewMode', 'heatmap', Boolean)
   const [monthCursor, setMonthCursor] = useState(() => startOfMonth(new Date()))
@@ -288,6 +297,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
 
@@ -301,11 +311,13 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
     }
 
     fetchSchedule()
-  }, [onError, setScheduleMap])
+  }, [version, onError, fail, setScheduleMap])
 
   useEffect(() => {
     async function fetchSets() {
-      const { start } = getContributionRange()
+      // Whole months, so the earliest one in the Month view isn't half empty.
+      // shortcut: a streak counts at most these 53 weeks, fetch every date if anyone gets that far.
+      const start = startOfMonth(getContributionRange().start)
 
       const { data, error } = await fetchAll(() =>
         supabase
@@ -316,6 +328,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
 
@@ -333,7 +346,22 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
     }
 
     fetchSets()
-  }, [setsVersion, onError, setDayDataByUser, setSetsLoaded])
+  }, [setsVersion, version, onError, fail, setDayDataByUser, setSetsLoaded])
+
+  if (!setsLoaded || !scheduleMap) {
+    if (failed) return <LoadError what="the calendar" onRetry={retry} />
+    return (
+      <div aria-busy="true" className="flex flex-col gap-4">
+        <span className="sr-only">Loading</span>
+        <div className="grid grid-cols-2 gap-3">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+        <Skeleton className="h-9 rounded-full" />
+        <Skeleton className="h-48" />
+      </div>
+    )
+  }
 
   const rows = sortProfilesSelfFirst(profiles, userId)
 
@@ -360,20 +388,6 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
     })
   )
 
-  if (!setsLoaded) {
-    return (
-      <div aria-busy="true" className="flex flex-col gap-4">
-        <span className="sr-only">Loading</span>
-        <div className="grid grid-cols-2 gap-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-        </div>
-        <Skeleton className="h-9 rounded-full" />
-        <Skeleton className="h-48" />
-      </div>
-    )
-  }
-
   return (
     <>
     <div className="flex flex-col gap-4">
@@ -381,9 +395,9 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
         {rows.map((profile, i) => {
           const streak = streaksByUserId[profile.id]
           return (
-            <Card key={profile.id} className="flex flex-col gap-1 p-4">
+            <Card key={profile.id} className={`flex flex-col gap-1 p-4 ${PERSON_COLORS[i % PERSON_COLORS.length]}`}>
               <div className="flex items-center gap-1.5">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${DOT_COLORS[i % DOT_COLORS.length]}`} />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-(--person)" />
                 <p className="truncate text-caption text-chalk-dim">{displayName(profile)}</p>
               </div>
               <p className="text-title tabular-nums text-chalk">{streak}</p>
@@ -403,7 +417,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
         <p className="px-1 text-caption text-chalk-dim">
           {viewMode === 'month'
             ? 'Tap one of your days to view or repeat that workout.'
-            : 'Tap a week to open that month in Calendar.'}
+            : 'Tap a week to open its month.'}
         </p>
       </div>
 
@@ -450,9 +464,9 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
           const monthWeeks = monthScaffold.map((week) => week.map(withLevels))
 
           return (
-            <Card key={profile.id} className="p-4">
+            <Card key={profile.id} className={`heat p-4 ${PERSON_COLORS[i % PERSON_COLORS.length]}`}>
               <h2 className="mb-3 flex items-center gap-2 text-[17px] font-semibold text-chalk">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${DOT_COLORS[i % DOT_COLORS.length]}`} />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-(--person)" />
                 <span className="truncate">{displayName(profile)}</span>
               </h2>
 

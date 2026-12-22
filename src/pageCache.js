@@ -15,6 +15,10 @@ export function cacheWrite(key, value) {
   cache.set(key, value)
 }
 
+export function cacheDelete(key) {
+  cache.delete(key)
+}
+
 export function clearPageCache() {
   cache.clear()
 }

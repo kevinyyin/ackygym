@@ -12,9 +12,9 @@ const QUICK_ADD_ML = [250, 500, 750]
 // String ids are optimistic entries still saving (see handleAdd).
 const isSaving = (log) => typeof log.id === 'string'
 const QUICK_ADD_BOTTLE_FRACTIONS = [
-  { fraction: 0.5, label: '+½ bottle' },
-  { fraction: 1, label: '+1 bottle' },
-  { fraction: 2, label: '+2 bottles' },
+  { fraction: 0.5, label: '+½' },
+  { fraction: 1, label: '+1' },
+  { fraction: 2, label: '+2' },
 ]
 
 function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goalMl }) {
@@ -118,14 +118,14 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     .filter(([userId]) => userId !== session.user.id)
     .map(([userId, totalMl]) => ({
       userId,
-      name: profileByUserId[userId] ? displayName(profileByUserId[userId]) : userId,
+      name: profileByUserId[userId] ? displayName(profileByUserId[userId]) : '…',
       totalMl,
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
   const quickAdds = isBottles
     ? QUICK_ADD_BOTTLE_FRACTIONS.map(({ fraction, label }) => ({ key: fraction, ml: Math.round(bottleSizeMl * fraction), label }))
-    : QUICK_ADD_ML.map((ml) => ({ key: ml, ml, label: `+${ml} ml` }))
+    : QUICK_ADD_ML.map((ml) => ({ key: ml, ml, label: `+${ml}` }))
 
   const totalLabel = isBottles
     ? `${formatBottles(ownTotalMl, bottleSizeMl)} of ${formatBottles(goalMl, bottleSizeMl)} bottles`
@@ -154,55 +154,33 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
           <div className="flex items-center gap-4">
             <WaterBottle progress={ownProgress} className="h-32 w-20 shrink-0" />
             <div className="min-w-0">
-              <p className="font-mono text-4xl font-bold text-blue-400">
+              <p className="text-display tabular-nums text-chalk">
                 {isBottles ? formatBottles(ownTotalMl, bottleSizeMl) : ownTotalMl}
-                <span className="ml-1 font-body text-lg font-normal text-chalk-dim">
+                <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">
                   / {isBottles ? `${formatBottles(goalMl, bottleSizeMl)} bottles` : `${goalMl} ml`}
                 </span>
               </p>
-              <p className="mt-1 font-mono text-[11px] tracking-wide text-chalk-dim uppercase">
-                {ownProgress >= 1 ? (
-                  <span className="text-blue-400">Goal reached</span>
-                ) : (
-                  `${Math.round(ownProgress * 100)}% of today's goal`
-                )}
+              <p className="mt-1 text-caption text-chalk-dim">
+                {ownProgress >= 1 ? 'Goal reached' : `${Math.round(ownProgress * 100)}% of today’s goal`}
               </p>
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-5 grid grid-cols-3 gap-2">
             {quickAdds.map(({ key, ml, label }) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => handleAdd(ml)}
-                className="rounded-full border border-line bg-surface-2 px-3 py-1.5 font-mono text-xs font-semibold text-chalk active:border-blue-500 active:text-blue-400"
+                aria-label={`Add ${isBottles ? `${key} bottle${key === 2 ? 's' : ''}` : `${ml} ml`}`}
+                className="h-11 rounded-full bg-surface-2 text-[15px] font-semibold tabular-nums text-chalk"
               >
                 {label}
               </button>
             ))}
-            <button
-              onClick={handleUndo}
-              disabled={!lastOwnLog || isSaving(lastOwnLog)}
-              aria-label="Undo last water entry"
-              className="rounded-full border border-line bg-surface-2 px-3 py-1.5 font-mono text-xs font-semibold text-chalk-dim active:border-danger active:text-danger disabled:opacity-40"
-            >
-              Undo
-            </button>
-            <ConfirmDeleteButton
-              onConfirm={handleClear}
-              disabled={ownTotalMl === 0}
-              idleLabel="Clear today's water"
-              armedLabel="Tap again to confirm clearing today's water"
-              armedChildren="Confirm?"
-              className="rounded-full border px-3 py-1.5 font-mono text-xs font-semibold disabled:opacity-40"
-              idleClassName="border-line bg-surface-2 text-chalk-dim active:border-danger active:text-danger"
-              armedClassName="border-danger bg-surface-2"
-            >
-              Clear
-            </ConfirmDeleteButton>
           </div>
 
-          <form onSubmit={handleCustomAdd} className="mt-3 flex gap-2">
+          <form onSubmit={handleCustomAdd} className="mt-2 flex gap-2">
             <input
               type="number"
               inputMode="decimal"
@@ -210,23 +188,48 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
               step={isBottles ? '0.1' : '1'}
               value={customValue}
               onChange={(e) => setCustomValue(e.target.value)}
-              placeholder={isBottles ? 'Custom amount (bottles)' : 'Custom amount (ml)'}
-              className="w-full rounded-md border border-line bg-surface-2 px-4 py-2.5 font-body text-base text-chalk placeholder:text-chalk-dim focus:border-blue-500 focus:outline-none"
+              placeholder={isBottles ? 'Custom, bottles' : 'Custom, ml'}
+              aria-label={isBottles ? 'Custom amount in bottles' : 'Custom amount in ml'}
+              required
+              className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
             <button
               type="submit"
-              className="shrink-0 rounded-md bg-blue-500 px-4 py-2.5 font-body text-sm font-bold text-onblue active:bg-blue-600"
+              className="h-11 shrink-0 rounded-full bg-blue-500 px-6 text-[15px] font-semibold text-onblue active:bg-blue-600"
             >
               Add
             </button>
           </form>
 
+          <div className="-mx-3 mt-2 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!lastOwnLog || isSaving(lastOwnLog)}
+              aria-label="Undo last water entry"
+              className="h-11 rounded-full px-3 text-[15px] font-semibold text-blue-400 active:text-blue-300 disabled:opacity-40"
+            >
+              Undo last
+            </button>
+            <ConfirmDeleteButton
+              onConfirm={handleClear}
+              disabled={ownTotalMl === 0}
+              idleLabel="Clear today's water"
+              armedLabel="Tap again to confirm clearing today's water"
+              armedChildren="Tap again to clear"
+              className="h-11 rounded-full px-3 text-[15px] font-semibold disabled:opacity-40"
+              idleClassName="text-danger"
+            >
+              Clear today
+            </ConfirmDeleteButton>
+          </div>
+
           {otherTotals.length > 0 && (
-            <ul className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
+            <ul className="mt-2 flex flex-col gap-2 border-t border-line pt-4">
               {otherTotals.map((entry) => (
                 <li key={entry.userId} className="flex items-center justify-between gap-2">
-                  <span className="text-sm text-chalk-dim">{entry.name}</span>
-                  <span className="font-mono text-sm text-chalk">
+                  <span className="text-[15px] text-chalk-dim">{entry.name}</span>
+                  <span className="text-[15px] tabular-nums text-chalk">
                     {isBottles
                       ? `${formatBottles(entry.totalMl, bottleSizeMl)} / ${formatBottles(goalMl, bottleSizeMl)} bottles`
                       : `${entry.totalMl} / ${goalMl} ml`}

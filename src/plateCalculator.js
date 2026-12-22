@@ -3,35 +3,23 @@ export const STANDARD_SETUP = {
   lb: { bar: 45, plates: [45, 35, 25, 10, 5, 2.5] },
 }
 
-const EPSILON = 0.001
-
+// The plates for the loadable weight nearest the target, above or below it.
+// `exact` is false when that isn't the target itself.
 export function calculatePlates(targetWeight, barWeight, availablePlates) {
-  const perSide = (targetWeight - barWeight) / 2
-
-  if (!(perSide > 0)) {
-    return {
-      platesPerSide: [],
-      achievedWeight: barWeight,
-      remainder: Math.max(0, targetWeight - barWeight),
-    }
-  }
+  const plates = [...availablePlates].sort((a, b) => b - a)
+  // Every plate in a standard set is a multiple of the smallest, so each side can be any multiple of it.
+  const step = plates.at(-1)
+  const perSide = Math.max(0, Math.round((targetWeight - barWeight) / 2 / step) * step)
 
   let remaining = perSide
   const platesPerSide = []
-  const sorted = [...availablePlates].sort((a, b) => b - a)
-
-  for (const plate of sorted) {
-    while (remaining >= plate - EPSILON) {
+  for (const plate of plates) {
+    while (remaining >= plate) {
       platesPerSide.push(plate)
       remaining -= plate
     }
   }
 
-  const usedPerSide = platesPerSide.reduce((sum, p) => sum + p, 0)
-
-  return {
-    platesPerSide,
-    achievedWeight: barWeight + usedPerSide * 2,
-    remainder: remaining > EPSILON ? remaining * 2 : 0,
-  }
+  const achievedWeight = barWeight + perSide * 2
+  return { platesPerSide, achievedWeight, exact: Math.abs(achievedWeight - targetWeight) < 0.001 }
 }

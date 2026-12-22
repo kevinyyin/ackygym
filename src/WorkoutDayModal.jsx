@@ -5,8 +5,10 @@ import { formatDate } from './dateUtils'
 import Sheet from './Sheet'
 import Button from './Button'
 import ConfirmModal from './ConfirmModal'
-import { toDisplayWeight } from './weightUnits'
+import { formatSet } from './weightUnits'
 import { groupSetsByExercise } from './groupByUser'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 // Shows one past day's logged sets and offers to re-log all of them as
 // today's sets — a whole-session repeat, distinct from the existing
@@ -15,6 +17,7 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
   const [sets, setSets] = useState(null)
   const [repeating, setRepeating] = useState(false)
   const [confirmRepeat, setConfirmRepeat] = useState(false)
+  const { failed, version, fail, retry } = useLoadRetry()
   // Mirrors `repeating` but updates synchronously, so a rapid double-tap on
   // the confirm button (both landing before React re-renders) can't both
   // slip past the guard — see the same note in WorkoutForm.jsx.
@@ -33,18 +36,20 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
         .eq('workouts.date', date)
         .order('id')
 
+      if (cancelled) return
       if (error) {
         onError(error.message)
+        fail()
         return
       }
-      if (!cancelled) setSets(data)
+      setSets(data)
     }
 
     fetchSets()
     return () => {
       cancelled = true
     }
-  }, [date, userId, onError])
+  }, [date, userId, version, onError, fail])
 
   const exerciseGroups = sets ? groupSetsByExercise(sets) : null
 
@@ -82,7 +87,9 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
         onClose={onClose}
         title={date ? formatDate(date, { year: true }) : ''}
       >
-        {exerciseGroups === null ? (
+        {exerciseGroups === null && failed ? (
+          <LoadError what="this day" onRetry={retry} />
+        ) : exerciseGroups === null ? (
           <p className="text-[15px] text-chalk-dim">Loading…</p>
         ) : exerciseGroups.length === 0 ? (
           <p className="text-[15px] text-chalk-dim">No sets logged this day.</p>
@@ -93,7 +100,7 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
                 <p className="text-[17px] font-semibold text-chalk">{group.name}</p>
                 <p className="mt-1 text-[15px] text-chalk-dim tabular-nums">
                   {group.sets
-                    .map((s) => `${toDisplayWeight(s.weight, weightUnit)}${weightUnit}×${s.reps}`)
+                    .map((s) => formatSet(s, weightUnit))
                     .join(', ')}
                 </p>
               </li>

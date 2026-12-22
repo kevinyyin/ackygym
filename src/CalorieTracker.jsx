@@ -26,7 +26,7 @@ function CalorieTracker({ profiles, userId, target, onError }) {
         </p>
         <p className="mt-1 text-caption text-chalk-dim">
           {!entriesLoaded
-            ? 'Loading…'
+            ? '\u00a0'
             : todaysEntry
               ? formatDate(today, { year: true })
               : 'Nothing logged today'}

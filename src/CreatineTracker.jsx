@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
-import { displayName } from './displayName'
 import { getTodayDateString } from './dateUtils'
-import { CheckIcon } from './icons'
 import { useCachedState } from './pageCache'
 
 // One row per user per day in creatine_logs means "took it today".
-function CreatineTracker({ session, profiles, onError }) {
+function CreatineTracker({ session, onError }) {
   // Date-scoped and fixed per mount, like Home's today's sets.
   const [today] = useState(getTodayDateString)
   const [takenUserIds, setTakenUserIds] = useCachedState(`creatine:taken:${today}`, new Set())
@@ -57,38 +55,19 @@ function CreatineTracker({ session, profiles, onError }) {
     }
   }
 
-  const others = profiles
-    .filter((p) => p.id !== session.user.id)
-    .map((p) => ({ name: displayName(p), taken: takenUserIds.has(p.id) }))
-  // One line under the label: the household's status, or yours when you're alone.
-  const othersLine =
-    others.length === 0
-      ? taken
-        ? 'Taken today'
-        : 'Not yet today'
-      : others.length === 1
-        ? `${others[0].name}: ${others[0].taken ? 'taken' : 'not yet'}`
-        : `${others.filter((o) => o.taken).length} of ${others.length} others taken`
-
-  // A compact tile beside Water on Today: the whole tile is the checkbox.
+  // Laid out like the Water tile beside it on Today; the whole tile is the checkbox.
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={taken}
       onClick={handleToggle}
-      className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-left active:bg-surface-2"
+      className="flex flex-col justify-center gap-0.5 rounded-card bg-surface p-4 text-left active:bg-surface-2"
     >
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-base font-medium text-chalk">Creatine</span>
-        <span className="truncate text-caption text-chalk-dim">{othersLine}</span>
-      </span>
-      <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-          taken ? 'border-blue-500 bg-blue-500 text-onblue' : 'border-chalk-dim text-transparent'
-        }`}
-      >
-        <CheckIcon className="h-4 w-4" />
+      <span className="text-base font-medium text-chalk">Creatine</span>
+      <span className="text-caption text-chalk-dim">{taken ? 'Taken today' : 'Not yet today'}</span>
+      <span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-surface-2">
+        <span className={`block h-full rounded-full bg-blue-500 transition-[width] ${taken ? 'w-full' : 'w-0'}`} />
       </span>
     </button>
   )

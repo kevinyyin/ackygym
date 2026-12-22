@@ -3,10 +3,10 @@ import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tool
 const TICK = { fill: 'var(--color-chalk-dim)', fontSize: 11 }
 
 // The app's one line chart: `data` is [{ date, value }], colored through the
-// theme's CSS variables so it follows light/dark live. Without `yDomain` the
-// Y axis starts at zero (recharts' default). `minimal` is the glanceable form:
+// theme's CSS variables so it follows light/dark live. The Y axis is
+// fitted to the data, not started at zero. `minimal` is the glanceable form:
 // a plain line with the latest point marked and only the end dates labelled.
-function TrendChart({ data, formatTooltip, yDomain, referenceValue, minimal = false, className }) {
+function TrendChart({ data, formatTooltip, referenceValue, minimal = false, className }) {
   const lastIndex = data.length - 1
   const values = data.map((point) => point.value)
   const [low, high] = [Math.min(...values), Math.max(...values)]
@@ -18,7 +18,7 @@ function TrendChart({ data, formatTooltip, yDomain, referenceValue, minimal = fa
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="date" tick={TICK} tickLine={false} axisLine={{ stroke: 'var(--color-line)' }} ticks={minimal ? [data[0].date, data[lastIndex].date] : undefined} />
-          <YAxis domain={minimal ? [minimalTicks[0], minimalTicks[2]] : yDomain} tick={TICK} tickLine={false} axisLine={false} width={40} ticks={minimal ? minimalTicks : undefined} />
+          <YAxis domain={minimal ? [minimalTicks[0], minimalTicks[2]] : ['auto', 'auto']} tick={TICK} tickLine={false} axisLine={false} width={40} ticks={minimal ? minimalTicks : undefined} />
           <Tooltip
             contentStyle={{
               backgroundColor: 'var(--color-surface-2)',

@@ -25,7 +25,7 @@ const SEX_SEGMENTS = [
   { key: 'male', label: 'Male' },
 ]
 
-function CalorieCalculator({ userId, latestWeightKg, unit }) {
+function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
   const [expanded, setExpanded] = useState(false)
   const stored = loadStoredProfile(userId)
 
@@ -78,7 +78,8 @@ function CalorieCalculator({ userId, latestWeightKg, unit }) {
       getProfileStorageKey(userId),
       JSON.stringify({ height, age, sex, activityLevel, goal, heightUnit: unit === 'kg' ? 'cm' : 'in' })
     )
-  }, [userId, height, age, sex, activityLevel, goal, unit])
+    onProfileSaved()
+  }, [userId, height, age, sex, activityLevel, goal, unit, onProfileSaved])
 
   const heightUnit = unit === 'kg' ? 'cm' : 'in'
 

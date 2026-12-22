@@ -83,7 +83,7 @@ Then:
 npm run dev
 ```
 
-Open http://localhost:5173 and sign up with email and password (confirm by email if your Supabase project requires it).
+Open http://localhost:5173 and sign in. The app has no sign-up form: add each person in your Supabase project under Authentication → Users.
 
 ## Supabase setup
 
@@ -124,7 +124,7 @@ Access model (enforce it with row-level security): signed-in users can read ever
 There's no test suite. A few pure modules have plain-Node assert checks (run them after `npm install`):
 
 ```bash
-node src/legacyRoutes.check.js && node src/pageCache.check.js && node src/streak.check.js && node src/pr.check.js
+node src/legacyRoutes.check.js && node src/pageCache.check.js && node src/streak.check.js && node src/pr.check.js && node src/weightUnits.check.js && node src/plateCalculator.check.js
 ```
 
 ## Deployment

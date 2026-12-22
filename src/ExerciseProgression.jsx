@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { TrophyIcon, CheckIcon, CloseIcon } from './icons'
 import { estimatedOneRepMax } from './oneRepMax'
-import { formatDate } from './dateUtils'
+import { formatDate, formatRecentDate } from './dateUtils'
 import { recomputeIsPr, byDateThenId } from './logSet'
 import { groupSetsByDate } from './groupByUser'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
 import TrendChart from './TrendChart'
 import Skeleton from './Skeleton'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 import { isValidSet } from './validation'
-import { toDisplayWeight, toStorageWeightKg } from './weightUnits'
+import { formatSet, toDisplayWeight, typedWeightToKg } from './weightUnits'
 
 function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChanged }) {
   const [sets, setSets] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
   const [editingSetId, setEditingSetId] = useState(null)
   const [draftWeight, setDraftWeight] = useState('')
   const [draftReps, setDraftReps] = useState('')
@@ -28,21 +31,23 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
         .eq('user_id', userId)
         .eq('exercise_id', exerciseId)
 
+      if (cancelled) return
       if (error) {
         onError(error.message)
+        fail()
         return
       }
 
       // Sorted client-side — `.order(col, { foreignTable })` is a no-op on
       // this project's PostgREST version, see lastSet.js for details.
-      if (!cancelled) setSets([...data].sort(byDateThenId))
+      setSets([...data].sort(byDateThenId))
     }
 
     fetchSets()
     return () => {
       cancelled = true
     }
-  }, [exerciseId, userId, refreshKey, onError])
+  }, [exerciseId, userId, refreshKey, version, onError, fail])
 
   function startEdit(set) {
     setEditingSetId(set.id)
@@ -71,14 +76,14 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
     return true
   }
 
-  async function saveEdit(setId) {
+  async function saveEdit(set) {
     if (!isDraftValid()) return
 
     onError('')
     const { error } = await supabase
       .from('sets')
-      .update({ weight: toStorageWeightKg(draftWeight, weightUnit), reps: Number(draftReps) })
-      .eq('id', setId)
+      .update({ weight: typedWeightToKg(draftWeight, weightUnit, set.weight), reps: Number(draftReps) })
+      .eq('id', set.id)
     if (await finishWrite(error)) setEditingSetId(null)
   }
 
@@ -88,6 +93,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
     await finishWrite(error)
   }
 
+  if (sets === null && failed) return <LoadError what="your sets" onRetry={retry} />
   if (sets === null) {
     return (
       <div aria-busy="true" className="mt-3 flex flex-col gap-3">
@@ -104,26 +110,29 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
     return <p className="mt-3 text-[15px] text-chalk-dim">No sets logged yet for this exercise.</p>
   }
 
+  // With no weight to compare, an exercise is measured in reps instead.
+  const isBodyweight = sets.every((set) => set.weight === 0)
   const chartData = sessions.map((session) => ({
     date: formatDate(session.date),
-    value: toDisplayWeight(Math.max(...session.sets.map((s) => s.weight)), weightUnit),
+    value: isBodyweight
+      ? Math.max(...session.sets.map((s) => s.reps))
+      : toDisplayWeight(Math.max(...session.sets.map((s) => s.weight)), weightUnit),
   }))
 
   // Computed from raw stored (kg) weights — estimatedOneRepMax is a physical
   // formula and must stay unit-consistent regardless of display unit; only
   // the final number is converted for display below.
-  let bestE1rmKg = 0
-  let bestE1rmDate = null
+  let best = 0
+  let bestDate = null
   for (const session of sessions) {
     for (const set of session.sets) {
-      const e1rm = estimatedOneRepMax(set.weight, set.reps)
-      if (e1rm > bestE1rmKg) {
-        bestE1rmKg = e1rm
-        bestE1rmDate = session.date
+      const score = isBodyweight ? set.reps : estimatedOneRepMax(set.weight, set.reps)
+      if (score > best) {
+        best = score
+        bestDate = session.date
       }
     }
   }
-  const bestE1rm = toDisplayWeight(bestE1rmKg, weightUnit)
 
   const sessionsNewestFirst = [...sessions].reverse()
 
@@ -135,16 +144,20 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
       <div className="flex flex-col gap-2">
         <div className="flex items-end justify-between gap-3 rounded-field bg-surface-2 p-4">
           <div>
-            <p className="text-caption text-chalk-dim">Est. 1RM</p>
+            <p className="text-caption text-chalk-dim">{isBodyweight ? 'Best set' : 'Est. 1RM'}</p>
             <p className="mt-0.5 text-title tabular-nums text-chalk">
-              {bestE1rm}
-              <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">{weightUnit}</span>
+              {isBodyweight ? best : toDisplayWeight(best, weightUnit)}
+              <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">
+                {isBodyweight ? 'reps' : weightUnit}
+              </span>
             </p>
           </div>
-          {bestE1rmDate && <p className="text-caption text-chalk-dim">{formatDate(bestE1rmDate)}</p>}
+          {bestDate && <p className="text-caption text-chalk-dim">{formatRecentDate(bestDate)}</p>}
         </div>
         <p className="px-1 text-caption text-chalk-dim">
-          Estimated one-rep max: the heaviest single lift your logged sets suggest you could do.
+          {isBodyweight
+            ? 'The most reps you’ve done in one set.'
+            : 'Estimated one-rep max: the heaviest single lift your logged sets suggest you could do.'}
         </p>
       </div>
 
@@ -154,7 +167,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
         <TrendChart
           className="h-48 w-full"
           data={chartData}
-          formatTooltip={(value) => [`${value} ${weightUnit}`, 'Weight']}
+          formatTooltip={(value) => (isBodyweight ? [value, 'Reps'] : [`${value} ${weightUnit}`, 'Weight'])}
         />
       )}
 
@@ -164,7 +177,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
             <h4 className="px-1 text-caption font-medium text-chalk-dim">{formatDate(session.date, { year: true })}</h4>
             <ul className="divide-y divide-line rounded-field bg-surface-2">
               {session.sets.map((set) => {
-                const setLabel = `${toDisplayWeight(set.weight, weightUnit)} ${weightUnit} × ${set.reps} on ${formatDate(session.date)}`
+                const setLabel = `${formatSet(set, weightUnit)} on ${formatDate(session.date)}`
 
                 if (editingSetId === set.id) {
                   return (
@@ -193,7 +206,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
                       />
                       <button
                         type="button"
-                        onClick={() => saveEdit(set.id)}
+                        onClick={() => saveEdit(set)}
                         disabled={!isDraftValid()}
                         className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-blue-400 disabled:opacity-40"
                         aria-label={`Save ${setLabel}`}
@@ -215,7 +228,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
                 return (
                   <li key={set.id} className="flex min-h-12 items-center justify-between gap-2 py-0.5 pr-1 pl-4">
                     <span className="flex items-center gap-1.5 text-[15px] tabular-nums text-chalk">
-                      {toDisplayWeight(set.weight, weightUnit)} {weightUnit} × {set.reps}
+                      {formatSet(set, weightUnit)}
                       {set.is_pr && (
                         <TrophyIcon className="h-4 w-4 shrink-0 text-amber" role="img" aria-label="New PR" />
                       )}

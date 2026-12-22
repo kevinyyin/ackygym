@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import Routines from './Routines'
 import { useCachedState } from './pageCache'
 import { fetchExercises, fetchRoutines } from './library'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 // Routine management, split out of Home so that page can stay focused on
 // today's status/logging. The exercise library itself lives on the
@@ -13,19 +15,21 @@ function RoutinesPage({ session, profiles, schedule, onScheduleSaved, onError, o
   const [routines, setRoutines] = useCachedState('routinesPage:routines', [])
   const [routinesLoaded, setRoutinesLoaded] = useCachedState('routinesPage:routinesLoaded', false)
   const [routinesVersion, setRoutinesVersion] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
 
   useEffect(() => {
     async function loadExercises() {
       const { data, error } = await fetchExercises()
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setExercises(data)
     }
 
     loadExercises()
-  }, [onError, setExercises])
+  }, [version, onError, fail, setExercises])
 
   useEffect(() => {
     // Edits refetch in quick succession; a superseded response must not land
@@ -37,6 +41,7 @@ function RoutinesPage({ session, profiles, schedule, onScheduleSaved, onError, o
       if (cancelled) return
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setRoutines(data)
@@ -47,12 +52,14 @@ function RoutinesPage({ session, profiles, schedule, onScheduleSaved, onError, o
     return () => {
       cancelled = true
     }
-  }, [routinesVersion, onError, setRoutines, setRoutinesLoaded])
+  }, [routinesVersion, version, onError, fail, setRoutines, setRoutinesLoaded])
 
   function handleStart(routine) {
     onActiveRoutineChange(routine)
     navigate('/')
   }
+
+  if (failed && !routinesLoaded) return <LoadError what="your routines" onRetry={retry} />
 
   return (
     <Routines

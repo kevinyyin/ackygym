@@ -105,6 +105,18 @@ function SettingsModal({
     setBottleSizeInput(String(waterSettings.bottleSizeMl))
   }
 
+  // Reminders belong to this device, so they'd keep coming after sign-out.
+  // Best effort: a failure or a stalled service worker mustn't block signing out.
+  async function handleSignOut() {
+    onError('')
+    await Promise.race([
+      disablePushReminders().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ])
+    const { error } = await supabase.auth.signOut()
+    if (error) onError(error.message)
+  }
+
   return (
     <Sheet open={open} onClose={onClose} title="Settings" size="large">
       <Group title="Profile">
@@ -194,7 +206,7 @@ function SettingsModal({
       </Group>
 
       <ConfirmDeleteButton
-        onConfirm={() => supabase.auth.signOut()}
+        onConfirm={handleSignOut}
         idleLabel="Sign out"
         armedLabel="Tap again to sign out"
         children="Sign out"

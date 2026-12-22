@@ -511,6 +511,9 @@ function Routines({
   const [duplicatingId, setDuplicatingId] = useState(null)
   // The "…" sheet. The routine is kept after closing so the exit animation still shows its name.
   const [actions, setActions] = useState({ open: false, routine: null })
+  // The current row, not the one tapped: a rename has to show in the sheet, and
+  // be what the next rename is compared with.
+  const actionsRoutine = routines.find((r) => r.id === actions.routine?.id) ?? actions.routine
   const closeActions = () => setActions((current) => ({ ...current, open: false }))
   const [addExerciseOpenIds, setAddExerciseOpenIds] = useState(() => new Set())
   const { isPending, message, stageDelete, undo } = useDeferredDelete('routines')
@@ -920,16 +923,16 @@ function Routines({
       )}
     </div>
 
-    <Sheet open={actions.open} onClose={closeActions} title={actions.routine?.name}>
+    <Sheet open={actions.open} onClose={closeActions} title={actionsRoutine?.name}>
       <div className="flex flex-col gap-3">
         {/* Renaming lives here rather than as an always-open field under the
             title, which repeated the name and invited stray keyboard pops. */}
-        {actions.routine?.user_id === userId && (
+        {actionsRoutine?.user_id === userId && (
           <label className="flex flex-col gap-1.5 px-1 text-caption text-chalk-dim">
             Name
             <RoutineNameField
-              key={actions.routine.id}
-              routine={actions.routine}
+              key={actionsRoutine.id}
+              routine={actionsRoutine}
               onSaved={onRoutinesChanged}
               onError={onError}
             />
@@ -940,7 +943,7 @@ function Routines({
           disabled={duplicatingId !== null}
           onClick={() => {
             closeActions()
-            handleDuplicateRoutine(actions.routine)
+            handleDuplicateRoutine(actionsRoutine)
           }}
         >
           Duplicate
@@ -948,12 +951,12 @@ function Routines({
         <p className="-mt-1 px-1 text-caption text-chalk-dim">
           Copies the exercises into a new routine of yours. Days aren’t copied.
         </p>
-        {actions.routine?.user_id === userId && (
+        {actionsRoutine?.user_id === userId && (
           <Button
             variant="destructive"
             onClick={() => {
               closeActions()
-              setRoutineToDelete(actions.routine)
+              setRoutineToDelete(actionsRoutine)
             }}
           >
             Delete routine

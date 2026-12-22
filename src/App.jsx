@@ -2,11 +2,13 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Routes, Route, NavLink, Link, Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { supabase } from './supabaseClient'
-import { clearPageCache } from './pageCache'
+import { cacheDelete, clearPageCache } from './pageCache'
 import Auth from './Auth'
 import Home from './Home'
 import SettingsModal from './SettingsModal'
 import TabSection from './TabSection'
+import { ACTIVE_ROUTINE_DRAFT } from './ActiveRoutine'
+import { useLoadRetry } from './useLoadRetry'
 import { smooth } from './motionPresets'
 import { LEGACY_REDIRECTS } from './legacyRoutes'
 import { displayName } from './displayName'
@@ -85,6 +87,8 @@ function App() {
   const [sessionChecked, setSessionChecked] = useState(false)
   const [profiles, setProfiles] = useState([])
   const [schedule, setSchedule] = useState([])
+  const [scheduleLoaded, setScheduleLoaded] = useState(false)
+  const { failed: loadFailed, version: loadVersion, fail, retry } = useLoadRetry()
   const [error, setError] = useState('')
   const [scheduleVersion, setScheduleVersion] = useState(0)
   const [profilesVersion, setProfilesVersion] = useState(0)
@@ -104,7 +108,10 @@ function App() {
   })
   const activeRoutine = activeSession.date === getTodayDateString() ? activeSession.routine : null
   const setActiveRoutine = useCallback(
-    (routine) => setActiveSession({ date: getTodayDateString(), routine }),
+    (routine) => {
+      cacheDelete(ACTIVE_ROUTINE_DRAFT)
+      setActiveSession({ date: getTodayDateString(), routine })
+    },
     [setActiveSession]
   )
   // iOS resumes the app without a reload, so a page opened yesterday would keep
@@ -198,13 +205,14 @@ function App() {
       const { data, error } = await supabase.from('profiles').select('id, email, username')
       if (error) {
         handleError(error.message)
+        fail()
         return
       }
       setProfiles(data)
     }
 
     fetchProfiles()
-  }, [session, profilesVersion, handleError])
+  }, [session, profilesVersion, loadVersion, handleError, fail])
 
   useEffect(() => {
     if (!session) return
@@ -216,13 +224,15 @@ function App() {
 
       if (error) {
         handleError(error.message)
+        fail()
         return
       }
       setSchedule(data)
+      setScheduleLoaded(true)
     }
 
     fetchSchedule()
-  }, [session, scheduleVersion, handleError])
+  }, [session, scheduleVersion, loadVersion, handleError, fail])
 
   // Warm the other tabs' code after Today has had its turn on the network.
   useEffect(() => {
@@ -351,6 +361,9 @@ function App() {
                           session={session}
                           profiles={profiles}
                           schedule={schedule}
+                          scheduleLoaded={scheduleLoaded}
+                          scheduleFailed={loadFailed}
+                          onRetrySchedule={retry}
                           onError={handleError}
                           showWaterTracker={cardVisibility.water}
                           showCreatineTracker={cardVisibility.creatine}

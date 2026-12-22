@@ -5,8 +5,12 @@ import { fetchLastSet } from './lastSet'
 import { BarbellIcon, CheckIcon, TrophyIcon } from './icons'
 import PlateCalculatorModal from './PlateCalculatorModal'
 import { isValidSet } from './validation'
-import { toDisplayWeight, toStorageWeightKg, convertWeightInput } from './weightUnits'
+import { toDisplayWeight, typedWeightToKg, convertWeightInput } from './weightUnits'
+import { useCachedState } from './pageCache'
+import { useLoadRetry } from './useLoadRetry'
 import Skeleton from './Skeleton'
+
+export const ACTIVE_ROUTINE_DRAFT = 'activeRoutine:draft'
 
 function formatRepRange(min, max) {
   if (min != null && max != null) return min === max ? `aim for ${min}` : `aim for ${min}–${max}`
@@ -18,8 +22,12 @@ function formatRepRange(min, max) {
 // One exercise in focus with the rest of the routine listed under it: mid-
 // workout this card is the page, so it carries what's next and where you are.
 function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onLogSet }) {
-  const [rows, setRows] = useState(null)
-  const [focusedId, setFocusedId] = useState(null)
+  // Cached so a tab switch keeps numbers you've typed and the exercise you
+  // were on. App clears it whenever a routine starts or ends.
+  const [draft, setDraft] = useCachedState(ACTIVE_ROUTINE_DRAFT, { rows: null, focusedId: null, unit: weightUnit })
+  const { rows, focusedId } = draft
+  const { version, fail } = useLoadRetry()
+  const setFocusedId = (id) => setDraft((current) => ({ ...current, focusedId: id }))
   const [showCalculator, setShowCalculator] = useState(false)
   const [prExerciseIds, setPrExerciseIds] = useState(() => new Set())
   // Logging doesn't wait on the save (see Home's handleLogSet); this only
@@ -28,25 +36,29 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
   const lastLogAtRef = useRef(-Infinity)
 
   // Re-converts every row's in-progress weight if the global unit is
-  // flipped in Settings while this stays mounted underneath it — "adjust
-  // state during render" (React's recommended pattern), matching
-  // CalorieCalculator.jsx / the same block in WorkoutForm.jsx.
-  const [prevWeightUnit, setPrevWeightUnit] = useState(weightUnit)
-  if (prevWeightUnit !== weightUnit) {
-    setPrevWeightUnit(weightUnit)
-    setRows((current) =>
-      current && current.map((row) => ({ ...row, weight: convertWeightInput(row.weight, prevWeightUnit, weightUnit) }))
-    )
+  // flipped in Settings — "adjust state during render" (React's recommended
+  // pattern), matching the same block in WorkoutForm.jsx.
+  if (draft.unit !== weightUnit) {
+    setDraft({
+      ...draft,
+      rows:
+        rows &&
+        rows.map((row) => ({ ...row, weight: convertWeightInput(row.weight, draft.unit, weightUnit, row.last?.weight) })),
+      unit: weightUnit,
+    })
   }
 
   useEffect(() => {
+    // Only what isn't here yet: everything at the start, or rows whose last set
+    // failed to load (undefined; null means there isn't one).
+    if (rows?.every((row) => row.last !== undefined)) return
     let cancelled = false
 
     async function loadRows() {
       const results = await Promise.all(
         routine.routine_exercises.map(async (re) => {
           const { data, error } = await fetchLastSet(userId, re.exercise_id)
-          const last = error ? null : data
+          const last = error ? undefined : data
           return {
             exerciseId: re.exercise_id,
             name: re.exercises.name,
@@ -54,23 +66,29 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
             repMax: re.rep_max,
             // Kept in kg; the inputs below hold the display unit.
             last,
-            weight: last ? String(toDisplayWeight(last.weight, weightUnit)) : '',
             reps: last ? String(last.reps) : '',
           }
         })
       )
-      if (!cancelled) setRows(results)
+      if (cancelled) return
+      if (results.some((row) => row.last === undefined)) fail()
+      setDraft((current) => ({
+        ...current,
+        rows: results.map((row, i) => {
+          const shown = current.rows?.[i]
+          if (shown?.weight || shown?.reps) return { ...shown, last: shown.last ?? row.last }
+          return { ...row, weight: row.last ? String(toDisplayWeight(row.last.weight, current.unit)) : '' }
+        }),
+      }))
     }
 
     loadRows()
     return () => {
       cancelled = true
     }
-    // weightUnit deliberately excluded — see the same rationale in
-    // WorkoutForm.jsx: a unit flip re-converts existing rows above rather
-    // than re-fetching and discarding in-progress edits.
+    // rows is read but deliberately excluded: this must not run on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routine, userId])
+  }, [routine, userId, version, fail, setDraft])
 
   const doneCount = (exerciseId) => todaysOwnSets.filter((s) => s.exercise_id === exerciseId).length
 
@@ -85,9 +103,10 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
       rows[0])
 
   function updateFocused(field, value) {
-    setRows((current) =>
-      current.map((row) => (row.exerciseId === focused.exerciseId ? { ...row, [field]: value } : row))
-    )
+    setDraft((current) => ({
+      ...current,
+      rows: current.rows.map((row) => (row.exerciseId === focused.exerciseId ? { ...row, [field]: value } : row)),
+    }))
     setPrExerciseIds((current) => {
       if (!current.has(focused.exerciseId)) return current
       const next = new Set(current)
@@ -106,7 +125,7 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
     const { error, isPr } = await onLogSet({
       exerciseId: row.exerciseId,
       exerciseName: row.name,
-      weight: toStorageWeightKg(row.weight, weightUnit),
+      weight: typedWeightToKg(row.weight, weightUnit, row.last?.weight),
       reps: Number(row.reps),
     })
     if (error) return
@@ -162,7 +181,8 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
   const others = rows.filter((r) => r !== focused)
   // Not-started exercises first, in routine order; finished ones after.
   const upNext = [...others.filter((r) => doneCount(r.exerciseId) === 0), ...others.filter((r) => doneCount(r.exerciseId) > 0)]
-  const lastLabel = (row) => row.last && `last ${toDisplayWeight(row.last.weight, weightUnit)} × ${row.last.reps}`
+  const lastLabel = ({ last }) =>
+    last && (last.weight === 0 ? `last ${last.reps} reps` : `last ${toDisplayWeight(last.weight, weightUnit)} × ${last.reps}`)
   const fieldTile =
     'flex flex-col items-center gap-0.5 rounded-[20px] bg-surface-2 px-3 pt-3 pb-2.5 text-caption text-chalk-dim focus-within:ring-2 focus-within:ring-blue-500'
   const fieldInput =
@@ -192,7 +212,7 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
         <div className="flex items-start justify-between gap-3 pl-1">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 className="flex items-center gap-2 text-title text-chalk">
-              <span className="truncate">{focused.name}</span>
+              <span className="min-w-0 break-words">{focused.name}</span>
               {prExerciseIds.has(focused.exerciseId) && (
                 <TrophyIcon className="h-5 w-5 shrink-0 text-amber" role="img" aria-label="New PR" />
               )}

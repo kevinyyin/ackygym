@@ -30,9 +30,7 @@
   --color-emerald: #30d158;
   --color-purple: #bf5af2;
 
-  --font-display: "Inter Tight", -apple-system, system-ui, sans-serif;
   --font-body: "Inter Tight", -apple-system, system-ui, sans-serif;
-  --font-mono: "Inter Tight", -apple-system, system-ui, sans-serif;
 
   --radius-card: 26px;
   --radius-field: 16px;
@@ -64,25 +62,13 @@
 
 :root {
   --shadow-tint: rgba(0, 0, 0, 0.6);
-  /* Cards no longer carry an inset highlight; kept as a variable because
-     not-yet-redesigned pages still reference it in arbitrary shadows. */
-  --card-highlight: transparent;
-
   --color-heat-0: #1c1c20;
-  --color-heat-1: color-mix(in oklab, #2997ff 30%, #1c1c20);
-  --color-heat-2: color-mix(in oklab, #2997ff 55%, #1c1c20);
-  --color-heat-3: color-mix(in oklab, #2997ff 80%, #1c1c20);
-  --color-heat-4: #2997ff;
 }
 
 html[data-theme="light"] {
   --shadow-tint: rgba(0, 0, 0, 0.12);
 
   --color-heat-0: #e8e8ed;
-  --color-heat-1: color-mix(in oklab, #0071e3 30%, #e8e8ed);
-  --color-heat-2: color-mix(in oklab, #0071e3 55%, #e8e8ed);
-  --color-heat-3: color-mix(in oklab, #0071e3 80%, #e8e8ed);
-  --color-heat-4: #0071e3;
 }
 
 @layer base {
@@ -131,21 +117,6 @@ html[data-theme="light"] {
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-
-  /* Pages not yet redesigned still use `font-display uppercase` and
-     `font-mono` for numbers. Neutralize the old condensed/shouty look here
-     (0,2,0 specificity beats the 0,1,0 `uppercase` utility) rather than
-     sweeping 120+ class strings that the per-page redesigns rewrite anyway. */
-  .font-display {
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .font-display.uppercase {
-    text-transform: none;
-  }
-  .font-mono {
-    font-variant-numeric: tabular-nums;
   }
 
   ::selection {
@@ -247,6 +218,14 @@ html[data-theme="light"] {
 }
 
 @layer utilities {
+  /* Calendar shading, in the colour of whoever `--person` is set for. */
+  .heat {
+    --color-heat-1: color-mix(in oklab, var(--person) 30%, var(--color-heat-0));
+    --color-heat-2: color-mix(in oklab, var(--person) 55%, var(--color-heat-0));
+    --color-heat-3: color-mix(in oklab, var(--person) 80%, var(--color-heat-0));
+    --color-heat-4: var(--person);
+  }
+
   @keyframes skeleton-shimmer {
     from {
       background-position: 150% 0;
