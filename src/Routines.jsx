@@ -12,9 +12,9 @@ import { useDeferredDelete } from './useDeferredDelete'
 import Skeleton from './Skeleton'
 import { snappy } from './motionPresets'
 import { toggled } from './useSelection'
-import { groupBy } from './groupByUser'
-import { displayName } from './displayName'
+import { groupBy, groupByUser } from './groupByUser'
 import Button from './Button'
+import Card from './Card'
 import Sheet from './Sheet'
 
 function GroupHeader({ children }) {
@@ -452,7 +452,7 @@ function DayToggles({ routine, schedule, userId, onPlan, onChanged, onError }) {
 function ReorderRoutinesList({ routines, onMove, onDone }) {
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-col divide-y divide-line rounded-field bg-surface-2">
+      <ol className="flex flex-col divide-y divide-line rounded-card bg-surface">
         {routines.map((routine, index) => (
           <motion.li key={routine.id} layout transition={snappy} className="flex min-h-14 items-center gap-1 pr-1.5 pl-4">
             <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-chalk">{routine.name}</span>
@@ -461,7 +461,7 @@ function ReorderRoutinesList({ routines, onMove, onDone }) {
               onClick={() => onMove(routines, index, -1)}
               disabled={index === 0}
               aria-label={`Move ${routine.name} up`}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-chalk-dim active:bg-surface disabled:opacity-30"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-chalk-dim active:bg-surface-2 disabled:opacity-30"
             >
               <ChevronRightIcon className="h-5 w-5 -rotate-90" />
             </button>
@@ -470,7 +470,7 @@ function ReorderRoutinesList({ routines, onMove, onDone }) {
               onClick={() => onMove(routines, index, 1)}
               disabled={index === routines.length - 1}
               aria-label={`Move ${routine.name} down`}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-chalk-dim active:bg-surface disabled:opacity-30"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-chalk-dim active:bg-surface-2 disabled:opacity-30"
             >
               <ChevronRightIcon className="h-5 w-5 rotate-90" />
             </button>
@@ -482,6 +482,12 @@ function ReorderRoutinesList({ routines, onMove, onDone }) {
       </Button>
     </div>
   )
+}
+
+// "Today", "Wednesday", or "Mon, Thu" when there are several.
+function dayLabel(days) {
+  if (days.length === 1) return days[0] === new Date().getDay() ? 'Today' : WEEKDAY_NAME[days[0]]
+  return days.map((day) => (day === new Date().getDay() ? 'Today' : WEEKDAY_SHORT[day])).join(', ')
 }
 
 function Routines({
@@ -497,6 +503,7 @@ function Routines({
   onError,
 }) {
   const [newRoutineName, setNewRoutineName] = useState('')
+  const [naming, setNaming] = useState(false)
   const [creating, setCreating] = useState(false)
   const creatingRef = useRef(false)
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
@@ -609,6 +616,7 @@ function Routines({
       return
     }
     setNewRoutineName('')
+    setNaming(false)
     onRoutinesChanged()
   }
 
@@ -683,11 +691,13 @@ function Routines({
   const ownRoutines = ownOrder
     ? ownOrder.map((id) => routines.find((r) => r.id === id)).filter(Boolean)
     : routines.filter((r) => r.user_id === userId)
-  const visibleRoutines = [...ownRoutines, ...routines.filter((r) => r.user_id !== userId)].filter(
-    (r) => !isPending(r.id)
+  const sections = groupByUser(
+    [...ownRoutines, ...routines.filter((r) => r.user_id !== userId)].filter((r) => !isPending(r.id)),
+    profiles,
+    userId,
+    'routines'
   )
   const nextOwnPosition = Math.max(-1, ...ownRoutines.map((r) => r.position ?? -1)) + 1
-  const profileById = Object.fromEntries(profiles.map((p) => [p.id, p]))
   const ownRoutineIds = ownRoutines.map((r) => r.id)
   // The user's current range for an exercise, from any of their routines that
   // sets one; {} when none does.
@@ -700,177 +710,214 @@ function Routines({
 
   return (
     <>
-    <div className="-my-1.5 flex min-h-11 items-center justify-between gap-2">
-      <h2 className="text-headline text-chalk">{reordering ? 'Reorder routines' : 'Routines'}</h2>
-      {loaded && !reordering && ownRoutines.length > 1 && (
-        <button
-          type="button"
-          onClick={() => setReordering(true)}
-          className="-mr-2 h-11 px-2 text-[15px] font-semibold text-blue-400"
-        >
-          Reorder
-        </button>
-      )}
-    </div>
-    <div className="mt-3 flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       {!loaded ? (
-        <div aria-busy="true" className="flex flex-col gap-2">
+        <div aria-busy="true" className="flex flex-col gap-3">
           <span className="sr-only">Loading</span>
-          <Skeleton tone="surface-2" className="h-11 rounded-field" />
-          <Skeleton tone="surface-2" className="h-11 rounded-field" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
         </div>
-      ) : visibleRoutines.length === 0 ? (
-        <p className="px-1 text-[15px] text-chalk-dim">No routines yet. Name one below to start planning your week.</p>
       ) : reordering ? (
-        <ReorderRoutinesList
-          routines={ownRoutines.filter((r) => !isPending(r.id))}
-          onMove={moveRoutine}
-          onDone={() => setReordering(false)}
-        />
-      ) : (
-        visibleRoutines.map((routine) => {
-          const isOwn = routine.user_id === userId
-          const availableExercises = exercises.filter(
-            (ex) => !routine.routine_exercises.some((re) => re.exercise_id === ex.id)
-          )
-          const exerciseCount = routine.routine_exercises.length
-          const collapsed = collapsedIds.has(routine.id)
-
-          return (
-            <div key={routine.id} className="rounded-field bg-surface-2 p-3">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => toggleCollapsed(routine.id)}
-                  aria-expanded={!collapsed}
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
-                >
-                  <ChevronRightIcon
-                    className={`h-4 w-4 shrink-0 text-chalk-dim transition-transform ${collapsed ? '' : 'rotate-90'}`}
-                  />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-[17px] font-semibold text-chalk">{routine.name}</span>
-                    <span className="truncate text-caption text-chalk-dim">
-                      {[
-                        !isOwn && profileById[routine.user_id] && displayName(profileById[routine.user_id]),
-                        `${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'}`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onStart(routine)}
-                  disabled={exerciseCount === 0}
-                  aria-label={`Start ${routine.name}`}
-                  className="h-11 shrink-0 rounded-full bg-blue-500 px-4 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
-                >
-                  Start
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActions({ open: true, routine })}
-                  aria-haspopup="dialog"
-                  aria-label={`More actions for ${routine.name}`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chalk-dim active:bg-surface"
-                >
-                  <MoreIcon className="h-5 w-5" />
-                </button>
-              </div>
-
-              {!collapsed && (
-                <>
-                  <section className="mt-3 flex flex-col gap-2">
-                    <h3 className="px-1 text-caption font-medium text-chalk-dim">Exercises</h3>
-                    {isOwn ? (
-                      <>
-                        <ReorderableExerciseList
-                          routine={routine}
-                          ownRoutineIds={ownRoutineIds}
-                          onRemove={handleRemoveExercise}
-                          onReordered={onRoutinesChanged}
-                          onError={onError}
-                        />
-                        {addExerciseOpenIds.has(routine.id) ? (
-                          <AddExerciseToRoutine
-                            routine={routine}
-                            availableExercises={availableExercises}
-                            repRangeFor={repRangeFor}
-                            onAdded={onRoutinesChanged}
-                            onCancel={() => toggleAddExerciseOpen(routine.id)}
-                            onError={onError}
-                          />
-                        ) : (
-                          availableExercises.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => toggleAddExerciseOpen(routine.id)}
-                              className="flex h-11 items-center gap-1.5 self-start px-1 text-[15px] font-semibold text-blue-400 active:text-blue-300"
-                            >
-                              <PlusIcon className="h-4 w-4" aria-hidden="true" />
-                              Add exercise
-                            </button>
-                          )
-                        )}
-                      </>
-                    ) : routine.routine_exercises.length === 0 ? (
-                      <p className="px-1 text-[15px] text-chalk-dim">No exercises yet.</p>
-                    ) : (
-                      groupByMuscle(routine.routine_exercises, (re) => re.exercises).map((group) => (
-                        <div key={group.key}>
-                          <GroupHeader>{group.label}</GroupHeader>
-                          <div className="flex flex-wrap gap-1.5">
-                            {group.items.map((re) => (
-                              <span key={re.id} className="rounded-full bg-surface px-3 py-1.5 text-[13px] text-chalk">
-                                {re.exercises.name}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </section>
-
-                  {isOwn && (
-                    <section className="mt-4 flex flex-col gap-2">
-                      <h3 className="px-1 text-caption font-medium text-chalk-dim">Schedule</h3>
-                      <DayToggles
-                        routine={routine}
-                        schedule={plannedSchedule}
-                        userId={userId}
-                        onPlan={planDay}
-                        onChanged={onScheduleChanged}
-                        onError={onError}
-                      />
-                    </section>
-                  )}
-                </>
-              )}
-            </div>
-          )
-        })
-      )}
-
-      {!reordering && (
-        <form onSubmit={handleCreate} className="flex gap-2">
-          <input
-            type="text"
-            value={newRoutineName}
-            onChange={(e) => setNewRoutineName(e.target.value)}
-            placeholder="New routine"
-            aria-label="New routine name"
-            className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:outline-none focus:ring-2 focus:ring-blue-500"
+        <>
+          <h2 className="px-1 text-caption text-chalk-dim">Reorder your routines</h2>
+          <ReorderRoutinesList
+            routines={ownRoutines.filter((r) => !isPending(r.id))}
+            onMove={moveRoutine}
+            onDone={() => setReordering(false)}
           />
-          <button
-            type="submit"
-            disabled={creating}
-            className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
-          >
-            {creating ? 'Creating…' : 'Create'}
-          </button>
-        </form>
+        </>
+      ) : (
+        <>
+          {ownRoutines.length === 0 && (
+            <p className="px-1 text-[15px] text-chalk-dim">No routines yet. Name one below to start planning your week.</p>
+          )}
+          {sections.map((section) => (
+            <section key={section.userId} className="flex flex-col gap-1">
+              <div className="flex min-h-9 items-center justify-between gap-2 px-1">
+                <h2 className="text-caption text-chalk-dim">
+                  {section.userId === userId ? 'Your routines' : `${section.name}’s routines`}
+                </h2>
+                {section.userId === userId && ownRoutines.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setReordering(true)}
+                    className="-my-1 -mr-2 h-11 px-2 text-[15px] font-semibold text-blue-400"
+                  >
+                    Reorder
+                  </button>
+                )}
+              </div>
+              <Card className="divide-y divide-line pl-4">
+                {section.routines.map((routine) => {
+                  const isOwn = routine.user_id === userId
+                  const availableExercises = exercises.filter(
+                    (ex) => !routine.routine_exercises.some((re) => re.exercise_id === ex.id)
+                  )
+                  const exerciseCount = routine.routine_exercises.length
+                  const collapsed = collapsedIds.has(routine.id)
+                  const days = WEEKDAY_ORDER.filter((day) =>
+                    plannedSchedule.some((s) => s.user_id === userId && s.day_of_week === day && s.routine_id === routine.id)
+                  )
+                  const isToday = days.includes(new Date().getDay())
+
+                  return (
+                    <div key={routine.id} className="py-2 pr-1">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleCollapsed(routine.id)}
+                          aria-expanded={!collapsed}
+                          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <ChevronRightIcon
+                            className={`h-4 w-4 shrink-0 text-chalk-dim transition-transform ${collapsed ? '' : 'rotate-90'}`}
+                          />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate text-[17px] font-semibold text-chalk">{routine.name}</span>
+                            <span className="truncate text-caption text-chalk-dim">
+                              {[
+                                days.length > 0 && dayLabel(days),
+                                `${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'}`,
+                              ]
+                                .filter(Boolean)
+                                .join(', ')}
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onStart(routine)}
+                          disabled={exerciseCount === 0}
+                          aria-label={`Start ${routine.name}`}
+                          className={`h-11 shrink-0 rounded-full px-4 text-base font-semibold disabled:opacity-40 ${
+                            isToday ? 'bg-blue-500 text-onblue active:bg-blue-600' : 'bg-surface-2 text-blue-400'
+                          }`}
+                        >
+                          Start
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActions({ open: true, routine })}
+                          aria-haspopup="dialog"
+                          aria-label={`More actions for ${routine.name}`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chalk-dim active:bg-surface-2"
+                        >
+                          <MoreIcon className="h-5 w-5" />
+                        </button>
+                      </div>
+
+                      {!collapsed && (
+                        <div className="mt-2 mr-3 mb-2 rounded-field bg-surface-2 p-3">
+                          <section className="flex flex-col gap-2">
+                            <h3 className="px-1 text-caption font-medium text-chalk-dim">Exercises</h3>
+                            {isOwn ? (
+                              <>
+                                <ReorderableExerciseList
+                                  routine={routine}
+                                  ownRoutineIds={ownRoutineIds}
+                                  onRemove={handleRemoveExercise}
+                                  onReordered={onRoutinesChanged}
+                                  onError={onError}
+                                />
+                                {addExerciseOpenIds.has(routine.id) ? (
+                                  <AddExerciseToRoutine
+                                    routine={routine}
+                                    availableExercises={availableExercises}
+                                    repRangeFor={repRangeFor}
+                                    onAdded={onRoutinesChanged}
+                                    onCancel={() => toggleAddExerciseOpen(routine.id)}
+                                    onError={onError}
+                                  />
+                                ) : (
+                                  availableExercises.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleAddExerciseOpen(routine.id)}
+                                      className="flex h-11 items-center gap-1.5 self-start px-1 text-[15px] font-semibold text-blue-400 active:text-blue-300"
+                                    >
+                                      <PlusIcon className="h-4 w-4" aria-hidden="true" />
+                                      Add exercise
+                                    </button>
+                                  )
+                                )}
+                              </>
+                            ) : routine.routine_exercises.length === 0 ? (
+                              <p className="px-1 text-[15px] text-chalk-dim">No exercises yet.</p>
+                            ) : (
+                              groupByMuscle(routine.routine_exercises, (re) => re.exercises).map((group) => (
+                                <div key={group.key}>
+                                  <GroupHeader>{group.label}</GroupHeader>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {group.items.map((re) => (
+                                      <span key={re.id} className="rounded-full bg-surface px-3 py-1.5 text-[13px] text-chalk">
+                                        {re.exercises.name}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </section>
+
+                          {isOwn && (
+                            <section className="mt-4 flex flex-col gap-2">
+                              <h3 className="px-1 text-caption font-medium text-chalk-dim">Schedule</h3>
+                              <DayToggles
+                                routine={routine}
+                                schedule={plannedSchedule}
+                                userId={userId}
+                                onPlan={planDay}
+                                onChanged={onScheduleChanged}
+                                onError={onError}
+                              />
+                            </section>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </Card>
+            </section>
+          ))}
+
+          {naming || ownRoutines.length === 0 ? (
+            <form
+              onSubmit={handleCreate}
+              onBlur={(e) => {
+                if (!newRoutineName.trim() && !e.currentTarget.contains(e.relatedTarget)) setNaming(false)
+              }}
+              className="flex gap-2"
+            >
+              <input
+                autoFocus={naming}
+                type="text"
+                value={newRoutineName}
+                onChange={(e) => setNewRoutineName(e.target.value)}
+                placeholder="Routine name"
+                aria-label="New routine name"
+                autoComplete="off"
+                className="h-12 w-full min-w-0 rounded-field bg-surface px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={creating || !newRoutineName.trim()}
+                className="h-12 shrink-0 rounded-full bg-blue-500 px-5 text-base font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
+              >
+                {creating ? 'Creating…' : 'Create'}
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNaming(true)}
+              className="flex h-12 items-center gap-2.5 rounded-field bg-surface px-4 text-base font-medium text-blue-400 active:bg-surface-2"
+            >
+              <PlusIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+              New routine
+            </button>
+          )}
+        </>
       )}
     </div>
 

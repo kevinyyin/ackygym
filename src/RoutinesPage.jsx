@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Card from './Card'
 import Routines from './Routines'
 import { useCachedState } from './pageCache'
 import { fetchExercises, fetchRoutines } from './library'
@@ -56,24 +55,22 @@ function RoutinesPage({ session, profiles, schedule, onScheduleSaved, onError, o
   }
 
   return (
-    <Card className="p-4">
-      <Routines
-        routines={routines}
-        loaded={routinesLoaded}
-        exercises={exercises}
-        profiles={profiles}
-        schedule={schedule}
-        userId={session.user.id}
-        onRoutinesChanged={() => {
-          setRoutinesVersion((v) => v + 1)
-          // App's schedule embeds routine names, so a rename/delete refreshes it too.
-          onScheduleSaved()
-        }}
-        onScheduleChanged={onScheduleSaved}
-        onStart={handleStart}
-        onError={onError}
-      />
-    </Card>
+    <Routines
+      routines={routines}
+      loaded={routinesLoaded}
+      exercises={exercises}
+      profiles={profiles}
+      schedule={schedule}
+      userId={session.user.id}
+      onRoutinesChanged={() => {
+        setRoutinesVersion((v) => v + 1)
+        // App's schedule embeds routine names, so a rename/delete refreshes it too.
+        onScheduleSaved()
+      }}
+      onScheduleChanged={onScheduleSaved}
+      onStart={handleStart}
+      onError={onError}
+    />
   )
 }
 

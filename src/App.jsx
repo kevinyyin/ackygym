@@ -107,6 +107,9 @@ function App() {
     (routine) => setActiveSession({ date: getTodayDateString(), routine }),
     [setActiveSession]
   )
+  // iOS resumes the app without a reload, so a page opened yesterday would keep
+  // logging water and creatine to yesterday. Keys Home, which fixes its date per mount.
+  const [today, setToday] = useState(getTodayDateString)
   const location = useLocation()
   // Kept mounted here (not inside the timer sheet) so a running rest timer
   // survives tab switches.
@@ -133,6 +136,12 @@ function App() {
       window.removeEventListener('online', sync)
       window.removeEventListener('offline', sync)
     }
+  }, [])
+
+  useEffect(() => {
+    const sync = () => setToday(getTodayDateString())
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
   }, [])
 
   // Stable identity matters: every page lists onError in its fetch effect's
@@ -280,15 +289,17 @@ function App() {
           <p className="flex h-11 items-center justify-center text-[17px] font-semibold">{pageTitle}</p>
         </div>
 
+        {/* relative: sr-only children are position:absolute, and would otherwise
+            escape this scroller and make the shell itself scrollable. */}
         <main
           ref={scrollRootRef}
           data-scroll-root
-          className="h-full overflow-y-auto overscroll-y-contain"
+          className="relative h-full overflow-y-auto overscroll-y-contain"
         >
-          <div className="mx-auto flex max-w-md flex-col gap-10 px-6 pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+9rem)]">
-            <header className="flex items-end justify-between gap-3">
+          <div className="mx-auto flex max-w-md flex-col gap-6 px-6 pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+9rem)]">
+            <header className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="h-5 text-caption text-chalk-dim">{tabKey === '/' ? todayCaption : ''}</p>
+                {tabKey === '/' && <p className="text-caption text-chalk-dim">{todayCaption}</p>}
                 <h1 className="text-large-title">{pageTitle}</h1>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -320,7 +331,7 @@ function App() {
                 />
               </div>
             </header>
-            <div ref={titleSentinelRef} aria-hidden="true" className="-mt-10 h-0" />
+            <div ref={titleSentinelRef} aria-hidden="true" className="-mt-6 h-0" />
 
             {/* No exit animation: waiting for the old page to fade out before
               mounting the new one made every tab tap feel laggy. */}
@@ -336,6 +347,7 @@ function App() {
                       path="/"
                       element={
                         <Home
+                          key={today}
                           session={session}
                           profiles={profiles}
                           schedule={schedule}
@@ -452,7 +464,7 @@ function App() {
                 {({ isActive }) => (
                   <>
                     <Icon className={`h-6 w-6 ${isActive ? 'text-chalk' : 'text-chalk-dim'}`} />
-                    <span className={`text-[10px] font-medium ${isActive ? 'text-chalk' : 'text-chalk-dim'}`}>{label}</span>
+                    <span className={`text-[11px] font-medium ${isActive ? 'text-chalk' : 'text-chalk-dim'}`}>{label}</span>
                   </>
                 )}
               </NavLink>

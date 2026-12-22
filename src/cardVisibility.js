@@ -1,6 +1,6 @@
 export const TOGGLEABLE_CARDS = [
-  { key: 'water', label: 'Water tracker' },
-  { key: 'creatine', label: 'Creatine check' },
+  { key: 'water', label: 'Water' },
+  { key: 'creatine', label: 'Creatine' },
   { key: 'calorie', label: 'Calorie calculator' },
   { key: 'calorieTracker', label: 'Calorie tracker' },
 ]

@@ -3,7 +3,6 @@ import { supabase } from './supabaseClient'
 import Sheet from './Sheet'
 import { displayName } from './displayName'
 import { getTodayDateString } from './dateUtils'
-import { DropletIcon } from './icons'
 import WaterBottle from './WaterBottle'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
 import { formatBottles } from './waterUnits'
@@ -129,8 +128,8 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     : QUICK_ADD_ML.map((ml) => ({ key: ml, ml, label: `+${ml} ml` }))
 
   const totalLabel = isBottles
-    ? `${formatBottles(ownTotalMl, bottleSizeMl)} / ${formatBottles(goalMl, bottleSizeMl)} bottles`
-    : `${ownTotalMl} / ${goalMl} ml`
+    ? `${formatBottles(ownTotalMl, bottleSizeMl)} of ${formatBottles(goalMl, bottleSizeMl)} bottles`
+    : `${ownTotalMl} of ${goalMl} ml`
 
   // A compact tile beside Creatine on Today; the full controls open in a sheet.
   return (
@@ -139,17 +138,14 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="relative flex min-h-16 flex-col items-start justify-center gap-0.5 overflow-hidden rounded-field bg-surface px-4 py-3 text-left active:bg-surface-2"
+        className="flex flex-col justify-center gap-0.5 rounded-card bg-surface p-4 text-left active:bg-surface-2"
       >
-        <span className="flex items-center gap-1.5 text-[15px] font-medium text-chalk">
-          <DropletIcon className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-          Water
-        </span>
+        <span className="text-base font-medium text-chalk">Water</span>
         <span className="text-caption text-chalk-dim tabular-nums">
           {ownProgress >= 1 ? 'Goal reached' : totalLabel}
         </span>
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-surface-2">
-          <span className="block h-full bg-blue-400 transition-[width]" style={{ width: `${ownProgress * 100}%` }} />
+        <span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-surface-2">
+          <span className="block h-full rounded-full bg-blue-500 transition-[width]" style={{ width: `${ownProgress * 100}%` }} />
         </span>
       </button>
 

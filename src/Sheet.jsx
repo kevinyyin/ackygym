@@ -41,7 +41,7 @@ const DISMISS_VELOCITY = 500
 // Always render this (with open={false} when closed) rather than returning
 // null from the caller — AnimatePresence needs the element to stay in the
 // tree to play the exit, and it keeps the last-rendered children for it.
-function Sheet({ open, onClose, title, size = 'auto', children }) {
+function Sheet({ open, onClose, title, subtitle, size = 'auto', children }) {
   const titleId = useId()
   const dragControls = useDragControls()
   const containerRef = useModalFocusTrap(open)
@@ -97,9 +97,12 @@ function Sheet({ open, onClose, title, size = 'auto', children }) {
               <div className="mx-auto h-1.5 w-10 rounded-full bg-chalk-dim/40" />
               <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
                 {title ? (
-                  <h2 id={titleId} className="min-w-0 truncate text-headline">
-                    {title}
-                  </h2>
+                  <div className="min-w-0">
+                    <h2 id={titleId} className="truncate text-headline">
+                      {title}
+                    </h2>
+                    {subtitle && <p className="truncate text-caption text-chalk-dim">{subtitle}</p>}
+                  </div>
                 ) : (
                   <span />
                 )}
@@ -113,7 +116,7 @@ function Sheet({ open, onClose, title, size = 'auto', children }) {
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
+            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
               {children}
             </div>
           </motion.div>

@@ -60,14 +60,6 @@ export function TimerIcon(props) {
   )
 }
 
-export function DropletIcon(props) {
-  return (
-    <BaseIcon {...props}>
-      <path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12Z" />
-    </BaseIcon>
-  )
-}
-
 export function FlameIcon(props) {
   return (
     <BaseIcon {...props}>
@@ -186,6 +178,34 @@ export function RepeatIcon(props) {
     <BaseIcon {...props}>
       <path d="M4 12a8 8 0 0 1 14-5.3M20 6v5h-5" />
       <path d="M20 12a8 8 0 0 1-14 5.3M4 18v-5h5" />
+    </BaseIcon>
+  )
+}
+
+export function PencilIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20Z" />
+      <path d="M14 6.5l3.5 3.5" />
+    </BaseIcon>
+  )
+}
+
+export function TrashIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 7h16M9.5 7V4.5h5V7" />
+      <path d="M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5" />
+    </BaseIcon>
+  )
+}
+
+export function SlidersIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
     </BaseIcon>
   )
 }

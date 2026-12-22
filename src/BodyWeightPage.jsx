@@ -1,6 +1,6 @@
 import Card from './Card'
-import { formatDate } from './dateUtils'
-import { toDisplayWeight, toStorageWeightKg } from './weightUnits'
+import { formatDate, formatRecentDate, getTodayDateString } from './dateUtils'
+import { roundWeight, toDisplayWeight, toStorageWeightKg } from './weightUnits'
 import CalorieCalculator from './CalorieCalculator'
 import { calculateCalorieTargets, inToCm, loadStoredProfile } from './calorieMath'
 import TrendChart from './TrendChart'
@@ -8,11 +8,29 @@ import CalorieTracker from './CalorieTracker'
 import HistoryLogSection from './HistoryLogSection'
 import { useCachedState } from './pageCache'
 
+// Compares the rounded numbers on screen, so the change always adds up.
+function describeChange(latest, previous, unit) {
+  const change = roundWeight(toDisplayWeight(latest.weight_kg, unit) - toDisplayWeight(previous.weight_kg, unit))
+  const since = `since ${formatRecentDate(previous.date)}`
+  if (change === 0) return `no change ${since}`
+  return `${change < 0 ? 'down' : 'up'} ${Math.abs(change)} ${unit} ${since}`
+}
+
 function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCalorieTracking, weightUnit: unit }) {
   const [entries, setEntries] = useCachedState('bodyWeight:entries', [])
   const [entriesLoaded, setEntriesLoaded] = useCachedState('bodyWeight:entriesLoaded', false)
 
-  const latestOwnEntry = entries.find((entry) => entry.user_id === userId)
+  const [latestOwnEntry, previousOwnEntry] = entries.filter((entry) => entry.user_id === userId)
+  const summary = !entriesLoaded
+    ? 'Loading…'
+    : latestOwnEntry
+      ? [
+          latestOwnEntry.date === getTodayDateString() ? 'Today' : formatRecentDate(latestOwnEntry.date),
+          previousOwnEntry && describeChange(latestOwnEntry, previousOwnEntry, unit),
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : 'Nothing logged yet'
   // Last 30 entries, oldest first (entries arrive newest first). The full
   // history chart is still a tap on your name in the History list.
   const ownTrend = entries
@@ -45,36 +63,13 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="p-4">
-        <h2 className="text-headline text-chalk">Body weight</h2>
-        <p className="mt-2 text-display tabular-nums text-chalk">
-          {latestOwnEntry ? `${toDisplayWeight(latestOwnEntry.weight_kg, unit)}` : '—'}
-          <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">{unit}</span>
-        </p>
-        <p className="mt-1 text-caption text-chalk-dim">
-          {!entriesLoaded
-            ? 'Loading…'
-            : latestOwnEntry
-              ? formatDate(latestOwnEntry.date, { year: true })
-              : 'Nothing logged yet'}
-        </p>
-        {ownTrend.length > 1 && (
-          <TrendChart
-            className="mt-4 h-40 w-full"
-            data={ownTrend}
-            yDomain={['auto', 'auto']}
-            formatTooltip={(value) => [`${value} ${unit}`, 'Weight']}
-          />
-        )}
-      </Card>
-
       <HistoryLogSection
         profiles={profiles}
         userId={userId}
         onError={onError}
         tableName="body_weights"
         valueColumn="weight_kg"
-        logLabel="Log today's weight"
+        logLabel="Log weight"
         placeholder={`Weight (${unit})`}
         inputProps={{ min: 0, step: 0.1, inputMode: 'decimal' }}
         parseInput={(v) => toStorageWeightKg(v, unit)}
@@ -86,6 +81,33 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
           setEntriesLoaded(true)
         }}
         chartLabel="Weight"
+        renderSummary={(openLog) => (
+          <Card className="p-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-display tabular-nums text-chalk">
+                {latestOwnEntry ? toDisplayWeight(latestOwnEntry.weight_kg, unit) : '—'}
+                <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">{unit}</span>
+              </p>
+              <button
+                type="button"
+                onClick={openLog}
+                aria-haspopup="dialog"
+                className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-base font-semibold text-onblue active:bg-blue-600"
+              >
+                Log weight
+              </button>
+            </div>
+            <p className="mt-1 text-caption text-chalk-dim">{summary}</p>
+            {ownTrend.length > 1 && (
+              <TrendChart
+                minimal
+                className="mt-4 h-40 w-full"
+                data={ownTrend}
+                formatTooltip={(value) => [`${value} ${unit}`, 'Weight']}
+              />
+            )}
+          </Card>
+        )}
       />
 
       {showCalorieTracker && (

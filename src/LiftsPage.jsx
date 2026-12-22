@@ -16,6 +16,7 @@ import { toDisplayWeight } from './weightUnits'
 import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import { fetchExercises } from './library'
+import { fetchAll } from './fetchAll'
 import { normalizeExerciseName } from './normalizeExerciseName'
 
 // Which muscle_groups.name values count as "lower body" for the purpose of
@@ -115,14 +116,18 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
     setExerciseToDelete(null)
     onError('')
     // Checked before the Undo toast, so "deleted" never shows for a delete the
-    // database will refuse (routine_exercises restricts it) — and the message
-    // can say where it's used.
-    const { data: uses, error: usesError } = await supabase
-      .from('routine_exercises')
-      .select('routines(name, user_id)')
-      .eq('exercise_id', exercise.id)
-    if (usesError) {
-      onError(usesError.message)
+    // database will refuse (routine_exercises and sets both restrict it) — and
+    // the message can say where it's used.
+    const [{ data: uses, error: usesError }, { data: loggedSets, error: setsError }] = await Promise.all([
+      supabase.from('routine_exercises').select('routines(name, user_id)').eq('exercise_id', exercise.id),
+      supabase.from('sets').select('id').eq('exercise_id', exercise.id).limit(1),
+    ])
+    if (usesError || setsError) {
+      onError((usesError ?? setsError).message)
+      return
+    }
+    if (loggedSets.length > 0) {
+      onError(`"${exercise.name}" has logged sets, so it can’t be deleted.`)
       return
     }
     if (uses.length > 0) {
@@ -162,9 +167,9 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
 
   useEffect(() => {
     async function fetchBestSets() {
-      const { data, error } = await supabase
-        .from('sets')
-        .select('id, user_id, exercise_id, weight, reps, workouts!inner(date)')
+      const { data, error } = await fetchAll(() =>
+        supabase.from('sets').select('id, user_id, exercise_id, weight, reps, workouts!inner(date)')
+      )
 
       if (error) {
         onError(error.message)

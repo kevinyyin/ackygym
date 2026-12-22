@@ -9,7 +9,7 @@ import {
 } from './pushReminders'
 import { TOGGLEABLE_CARDS } from './cardVisibility'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
-import SegmentedControl from './SegmentedControl'
+import Switch from './Switch'
 import { REST_PRESETS } from './useRestTimer'
 
 const WATER_MODES = [
@@ -17,7 +17,19 @@ const WATER_MODES = [
   { key: 'bottles', label: 'Bottles' },
 ]
 
-const WEIGHT_UNITS = ['kg', 'lb']
+const THEMES = [
+  { key: 'dark', label: 'Dark' },
+  { key: 'light', label: 'Light' },
+]
+
+const WEIGHT_UNITS = [
+  { key: 'kg', label: 'kg' },
+  { key: 'lb', label: 'lb' },
+]
+
+// Right-aligned like a value, but a real control: tap the row to change it.
+const VALUE =
+  'min-w-0 flex-1 rounded-md bg-transparent py-1 text-right text-base text-chalk-dim placeholder:text-chalk-dim focus:text-chalk focus:outline-none'
 
 function SettingsModal({
   open,
@@ -40,7 +52,6 @@ function SettingsModal({
   onThemeChange,
 }) {
   const [username, setUsername] = useState('')
-  const [savingUsername, setSavingUsername] = useState(false)
   const [usernameStatus, setUsernameStatus] = useState('')
   const [bottleSizeInput, setBottleSizeInput] = useState(String(waterSettings.bottleSizeMl))
   const [goalInput, setGoalInput] = useState(String(waterSettings.goalMl))
@@ -68,198 +79,119 @@ function SettingsModal({
     }
   }
 
+  // Saves when you leave the field, which closing the sheet also does.
   async function handleSaveUsername() {
     const trimmed = username.trim()
     if (!trimmed || trimmed === (profile?.username ?? '')) {
-      setUsernameStatus('No changes to save.')
+      setUsername(profile?.username ?? '')
       return
     }
 
     onError('')
-    setUsernameStatus('')
-    setSavingUsername(true)
     const { error } = await supabase.from('profiles').update({ username: trimmed }).eq('id', userId)
-    setSavingUsername(false)
 
     if (error) {
       onError(error.code === '23505' ? 'That username is already taken.' : error.message)
       return
     }
-    setUsernameStatus('Saved.')
+    setUsername(trimmed)
+    setUsernameStatus('Username saved.')
     onProfileSaved()
+  }
+
+  // A cleared or invalid number goes back to the one in use.
+  const restoreWaterNumbers = () => {
+    setGoalInput(String(waterSettings.goalMl))
+    setBottleSizeInput(String(waterSettings.bottleSizeMl))
   }
 
   return (
     <Sheet open={open} onClose={onClose} title="Settings" size="large">
-      <h3 className="text-headline">Appearance</h3>
-      <div className="mt-3">
-        <SegmentedControl
-          layoutId="settings-theme"
-          value={theme}
-          onChange={onThemeChange}
-          segments={[
-            { key: 'dark', label: 'Dark' },
-            { key: 'light', label: 'Light' },
-          ]}
-        />
-      </div>
-
-      <p className="mt-8 text-[11px] font-[550] tracking-[0.2em] text-chalk-dim uppercase">
-        Username
-      </p>
-      <div className="mt-2 flex gap-2">
-        <input
-          type="text"
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value)
-            setUsernameStatus('')
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && handleSaveUsername()}
-          placeholder="Set a username"
-          className="w-full min-w-0 rounded-md border border-line bg-surface-2 px-3 py-2 font-body text-sm text-chalk placeholder:text-chalk-dim focus:border-blue-500 focus:outline-none"
-        />
-        <button
-          type="button"
-          onClick={handleSaveUsername}
-          disabled={savingUsername}
-          className="shrink-0 rounded-md bg-blue-500 px-3 py-2 font-body text-sm font-bold text-onblue active:bg-blue-600 disabled:opacity-50"
-        >
-          {savingUsername ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-      {usernameStatus && <p className="mt-1.5 text-xs text-chalk-dim">{usernameStatus}</p>}
-
-      <p className="mt-5 text-[11px] font-[550] tracking-[0.2em] text-chalk-dim uppercase">
-        Visible cards
-      </p>
-      <div className="mt-2 flex flex-col gap-2">
-        {TOGGLEABLE_CARDS.map((card) => (
-          <label
-            key={card.key}
-            className="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3"
-          >
-            <span className="text-sm text-chalk">{card.label}</span>
-            <input
-              type="checkbox"
-              checked={visibility[card.key]}
-              onChange={() => onToggle(card.key)}
-              className="h-5 w-5 accent-blue-500"
-            />
-          </label>
-        ))}
-      </div>
-
-      <p className="mt-5 text-[11px] font-[550] tracking-[0.2em] text-chalk-dim uppercase">
-        Notifications
-      </p>
-      <CreatineReminderToggle userId={userId} onError={onError} />
-
-      <p className="mt-5 text-[11px] font-[550] tracking-[0.2em] text-chalk-dim uppercase">
-        Weight unit
-      </p>
-      <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3">
-        <span className="text-sm text-chalk">Display as</span>
-        <div className="inline-flex rounded-full border border-line bg-surface p-0.5">
-          {WEIGHT_UNITS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => onWeightUnitChange(option)}
-              className={`rounded-full px-3 py-1 font-mono text-xs font-semibold ${
-                weightUnit === option ? 'bg-blue-500 text-onblue' : 'text-chalk-dim'
-              }`}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <h3 className="mt-8 text-headline">Workout</h3>
-      <label className="mt-3 flex items-center justify-between gap-3 rounded-field bg-surface-2 px-4 py-3.5">
-        <span className="text-[15px] text-chalk">
-          Auto-start rest after logging a set
-        </span>
-        <input
-          type="checkbox"
-          checked={autoRest}
-          onChange={(e) => onAutoRestChange(e.target.checked)}
-          className="h-5 w-5 accent-blue-500"
-        />
-      </label>
-      <label className="mt-2 flex items-center justify-between gap-3 rounded-field bg-surface-2 px-4 py-3.5">
-        <span className="text-[15px] text-chalk">Rest length</span>
-        <select
-          value={restDuration}
-          onChange={(e) => onRestDurationChange(Number(e.target.value))}
-          className="rounded-md border border-line bg-surface px-2 py-1 text-sm text-chalk focus:border-blue-500 focus:outline-none"
-        >
-          {/* A custom length set from the timer sheet isn't a preset — keep it selectable. */}
-          {!REST_PRESETS.some((p) => p.seconds === restDuration) && (
-            <option value={restDuration}>{restDuration}s</option>
-          )}
-          {REST_PRESETS.map((p) => (
-            <option key={p.seconds} value={p.seconds}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <p className="mt-5 text-[11px] font-[550] tracking-[0.2em] text-chalk-dim uppercase">
-        Water tracking
-      </p>
-      <p className="mt-1 text-xs text-chalk-dim">
-        Show your water totals as a raw amount, or as a count of bottles of a size you set.
-      </p>
-      <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3">
-        <span className="text-sm text-chalk">Display as</span>
-        <div className="inline-flex rounded-full border border-line bg-surface p-0.5">
-          {WATER_MODES.map((mode) => (
-            <button
-              key={mode.key}
-              type="button"
-              onClick={() => onWaterSettingsChange({ mode: mode.key })}
-              className={`rounded-full px-3 py-1 font-mono text-xs font-semibold ${
-                waterSettings.mode === mode.key ? 'bg-blue-500 text-onblue' : 'text-chalk-dim'
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3">
-        <label htmlFor="water-goal" className="text-sm text-chalk">
-          Daily goal (mL)
-        </label>
-        <input
-          id="water-goal"
-          type="number"
-          inputMode="numeric"
-          min="1"
-          value={goalInput}
-          onChange={(e) => handleWaterNumberChange('goalMl', setGoalInput, e.target.value)}
-          className="w-24 rounded-md border border-line bg-surface px-2 py-1.5 text-right font-mono text-sm text-chalk focus:border-blue-500 focus:outline-none"
-        />
-      </div>
-      {waterSettings.mode === 'bottles' && (
-        <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3">
-          <label htmlFor="water-bottle-size" className="text-sm text-chalk">
-            Bottle size (mL)
-          </label>
+      <Group title="Profile">
+        <Row label="Username">
           <input
-            id="water-bottle-size"
+            type="text"
+            value={username}
+            onChange={(e) => {
+              setUsername(e.target.value)
+              setUsernameStatus('')
+            }}
+            onBlur={handleSaveUsername}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            placeholder="Set a username"
+            autoComplete="off"
+            enterKeyHint="done"
+            className={VALUE}
+          />
+        </Row>
+        <SelectRow label="Theme" value={theme} options={THEMES} onChange={onThemeChange} />
+        <SelectRow label="Weight unit" value={weightUnit} options={WEIGHT_UNITS} onChange={onWeightUnitChange} />
+      </Group>
+      <p role="status" className="px-1 pt-1.5 text-caption text-chalk-dim empty:hidden">
+        {usernameStatus}
+      </p>
+
+      <Group title="Visible cards">
+        {TOGGLEABLE_CARDS.map((card) => (
+          <Row key={card.key} label={card.label}>
+            <Switch checked={visibility[card.key]} onChange={() => onToggle(card.key)} />
+          </Row>
+        ))}
+      </Group>
+
+      <Group title="Workout">
+        <Row label="Start rest timer after a set">
+          <Switch checked={autoRest} onChange={(e) => onAutoRestChange(e.target.checked)} />
+        </Row>
+        <SelectRow
+          label="Rest length"
+          value={restDuration}
+          // A custom length set from the timer sheet isn't a preset, so it's added to stay selectable.
+          options={[
+            ...(REST_PRESETS.some((p) => p.seconds === restDuration)
+              ? []
+              : [{ key: restDuration, label: `${restDuration}s` }]),
+            ...REST_PRESETS.map((p) => ({ key: p.seconds, label: p.label })),
+          ]}
+          onChange={(value) => onRestDurationChange(Number(value))}
+        />
+        <CreatineReminderToggle userId={userId} onError={onError} />
+      </Group>
+
+      <Group title="Water">
+        <SelectRow
+          label="Display as"
+          value={waterSettings.mode}
+          options={WATER_MODES}
+          onChange={(mode) => onWaterSettingsChange({ mode })}
+        />
+        <Row label="Daily goal">
+          <input
             type="number"
             inputMode="numeric"
             min="1"
-            value={bottleSizeInput}
-            onChange={(e) => handleWaterNumberChange('bottleSizeMl', setBottleSizeInput, e.target.value)}
-            className="w-24 rounded-md border border-line bg-surface px-2 py-1.5 text-right font-mono text-sm text-chalk focus:border-blue-500 focus:outline-none"
+            value={goalInput}
+            onChange={(e) => handleWaterNumberChange('goalMl', setGoalInput, e.target.value)}
+            onBlur={restoreWaterNumbers}
+            className={`${VALUE} tabular-nums`}
           />
-        </div>
-      )}
+          <span className="-ml-2 text-chalk-dim">ml</span>
+        </Row>
+        {waterSettings.mode === 'bottles' && (
+          <Row label="Bottle size">
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              value={bottleSizeInput}
+              onChange={(e) => handleWaterNumberChange('bottleSizeMl', setBottleSizeInput, e.target.value)}
+              onBlur={restoreWaterNumbers}
+              className={`${VALUE} tabular-nums`}
+            />
+            <span className="-ml-2 text-chalk-dim">ml</span>
+          </Row>
+        )}
+      </Group>
 
       <ConfirmDeleteButton
         onConfirm={() => supabase.auth.signOut()}
@@ -268,15 +200,53 @@ function SettingsModal({
         children="Sign out"
         armedChildren="Tap again to sign out"
         danger={false}
-        className="mt-5 w-full rounded-md border px-4 py-2.5 font-body text-sm font-semibold"
-        idleClassName="border-line text-chalk-dim active:border-blue-500 active:text-blue-400"
-        armedClassName="border-blue-500"
+        className="mt-4 h-12 rounded-full px-4 text-base font-medium"
+        idleClassName="text-blue-400 active:text-blue-300"
       />
     </Sheet>
   )
 }
 
-// Per-device: each phone subscribes separately, so the checkbox reflects this browser.
+function Group({ title, children }) {
+  return (
+    <section className="mt-6 first:mt-1">
+      <h3 className="px-1 pb-2 text-caption text-chalk-dim">{title}</h3>
+      <div className="divide-y divide-line overflow-hidden rounded-field bg-surface-2 pl-4">{children}</div>
+    </section>
+  )
+}
+
+function Row({ label, hint, children }) {
+  return (
+    <label className="flex min-h-12 items-center justify-between gap-3 py-1.5 pr-4 text-base text-chalk">
+      <span className="shrink-0">
+        {label}
+        {hint && <span className="block text-caption text-chalk-dim">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  )
+}
+
+function SelectRow({ label, value, options, onChange }) {
+  return (
+    <Row label={label}>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${VALUE} cursor-pointer appearance-none [text-align-last:right]`}
+      >
+        {options.map((option) => (
+          <option key={option.key} value={option.key}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Row>
+  )
+}
+
+// Per-device: each phone subscribes separately, so the switch reflects this browser.
 function CreatineReminderToggle({ userId, onError }) {
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(true)
@@ -303,7 +273,7 @@ function CreatineReminderToggle({ userId, onError }) {
 
   if (!pushSupported) {
     return (
-      <p className="mt-2 rounded-md border border-line bg-surface-2 px-4 py-3 text-sm text-chalk-dim">
+      <p className="py-3 pr-4 text-[15px] text-chalk-dim">
         To get creatine reminders on iPhone, open Ackygym from your Home Screen (Share → Add to Home
         Screen).
       </p>
@@ -311,19 +281,9 @@ function CreatineReminderToggle({ userId, onError }) {
   }
 
   return (
-    <label className="mt-2 flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3">
-      <span>
-        <span className="block text-sm text-chalk">Creatine reminders</span>
-        <span className="block text-xs text-chalk-dim">10am, then hourly until checked</span>
-      </span>
-      <input
-        type="checkbox"
-        checked={enabled}
-        disabled={busy}
-        onChange={handleChange}
-        className="h-5 w-5 accent-blue-500"
-      />
-    </label>
+    <Row label="Creatine reminders" hint="From 10am, hourly until logged">
+      <Switch checked={enabled} disabled={busy} onChange={handleChange} />
+    </Row>
   )
 }
 

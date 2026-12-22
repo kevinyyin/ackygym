@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import Card from './Card'
 import { groupByUser } from './groupByUser'
-import { getTodayDateString, formatDate } from './dateUtils'
+import { getTodayDateString, formatDate, formatRecentDate } from './dateUtils'
 import { isPositiveNumber } from './validation'
-import { CheckIcon, CloseIcon, ChevronRightIcon } from './icons'
+import { ChevronRightIcon } from './icons'
+import Button from './Button'
+import Sheet from './Sheet'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
 import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import HistoryChartModal from './HistoryChartModal'
+
+const COLLAPSED_COUNT = 3
 
 // Shared by CalorieTracker.jsx and BodyWeightPage.jsx — both used to
 // duplicate this entire log/edit/delete/history-list block verbatim aside
@@ -31,6 +35,8 @@ function HistoryLogSection({
   chartTarget,
   // Calories add up over a day; body weight replaces the day's value.
   accumulate = false,
+  // Given (openLog) => node, replaces the inline log card: logging then opens a sheet.
+  renderSummary,
 }) {
   const [entries, setEntries] = useCachedState(`history:${tableName}:entries`, [])
   const [entriesLoaded, setEntriesLoaded] = useCachedState(`history:${tableName}:entriesLoaded`, false)
@@ -39,8 +45,11 @@ function HistoryLogSection({
   const [chartGroup, setChartGroup] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
-  const [editingEntryId, setEditingEntryId] = useState(null)
+  const [logOpen, setLogOpen] = useState(false)
+  // The entry is kept after closing so the exit animation still shows it.
+  const [editing, setEditing] = useState({ open: false, entry: null })
   const [draftValue, setDraftValue] = useState('')
+  const [expandedUserId, setExpandedUserId] = useState(null)
   const [dateFilter, setDateFilter] = useState('')
 
   useEffect(() => {
@@ -108,10 +117,12 @@ function HistoryLogSection({
     }
 
     setInputValue('')
+    setLogOpen(false)
     setRefreshKey((k) => k + 1)
   }
 
   async function handleDelete(entryId) {
+    closeEdit()
     onError('')
     const { error } = await supabase.from(tableName).delete().eq('id', entryId)
     if (error) {
@@ -122,76 +133,79 @@ function HistoryLogSection({
   }
 
   function startEdit(entry) {
-    setEditingEntryId(entry.id)
+    setEditing({ open: true, entry })
     setDraftValue(String(formatValue(entry[valueColumn])))
   }
 
-  function cancelEdit() {
-    setEditingEntryId(null)
+  function closeEdit() {
+    setEditing((current) => ({ ...current, open: false }))
   }
 
-  async function saveEdit(entryId) {
+  async function saveEdit(e) {
+    e.preventDefault()
+    const { entry } = editing
     const value = parseInput(draftValue)
     if (!isPositiveNumber(value)) return
+    // Untouched: saving would only round the stored value to what's on screen.
+    if (draftValue === String(formatValue(entry[valueColumn]))) return closeEdit()
 
     onError('')
-    const { error } = await supabase.from(tableName).update({ [valueColumn]: value }).eq('id', entryId)
+    const { error } = await supabase.from(tableName).update({ [valueColumn]: value }).eq('id', entry.id)
 
     if (error) {
       onError(error.message)
       return
     }
-    setEditingEntryId(null)
+    closeEdit()
     setRefreshKey((k) => k + 1)
+  }
+
+  function toggleExpanded(id) {
+    setExpandedUserId((current) => (current === id ? null : id))
+    setDateFilter('')
   }
 
   const groupedEntries = groupByUser(entries, profiles, userId, 'entries')
   const normalizedDateFilter = dateFilter.trim()
-  const isFiltering = normalizedDateFilter !== ''
 
   const inputClasses =
     'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
 
+  const rowClasses = 'flex min-h-12 w-full items-center gap-2 pr-4 text-left text-base tabular-nums'
+  const sheetFieldClasses =
+    'h-14 w-full min-w-0 rounded-field bg-surface-2 px-4 text-[22px] font-semibold tabular-nums text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none'
+
   return (
     <>
-      <Card className="p-4">
-        <h2 className="text-headline text-chalk">{logLabel}</h2>
-        <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
-          <input
-            type="number"
-            inputMode={inputProps.inputMode}
-            min={inputProps.min}
-            step={inputProps.step}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            required
-            className={inputClasses}
-          />
-          <button
-            type="submit"
-            disabled={submitting}
-            className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
-          >
-            {submitting ? 'Saving…' : accumulate ? 'Add' : 'Log'}
-          </button>
-        </form>
-      </Card>
+      {renderSummary ? (
+        renderSummary(() => setLogOpen(true))
+      ) : (
+        <Card className="p-4">
+          <h2 className="text-headline text-chalk">{logLabel}</h2>
+          <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
+            <input
+              type="number"
+              {...inputProps}
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              required
+              className={inputClasses}
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
+            >
+              {submitting ? 'Saving…' : accumulate ? 'Add' : 'Log'}
+            </button>
+          </form>
+        </Card>
+      )}
 
-      <div className="flex flex-col gap-3">
+      <div className="mt-2 flex flex-col gap-3">
         <h2 className="px-1 text-headline text-chalk">History</h2>
-        {entriesLoaded && entries.length > 0 && (
-          <input
-            type="text"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            placeholder="Filter by date (e.g. 2026-03)"
-            aria-label="Filter by date"
-            autoComplete="off"
-            className="h-11 w-full min-w-0 rounded-field bg-surface px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
-          />
-        )}
         {!entriesLoaded ? (
           <div aria-busy="true" className="flex flex-col gap-3">
             <span className="sr-only">Loading</span>
@@ -205,101 +219,137 @@ function HistoryLogSection({
           </Card>
         ) : (
           groupedEntries.map((group) => {
-            const visibleEntries = isFiltering
+            const expanded = expandedUserId === group.userId
+            const visibleEntries = expanded
               ? group.entries.filter((entry) => entry.date.includes(normalizedDateFilter))
-              : group.entries
+              : group.entries.slice(0, COLLAPSED_COUNT)
 
             return (
-              <Card key={group.userId} className="overflow-hidden">
+              <Card key={group.userId} className="divide-y divide-line overflow-hidden pl-4">
                 <button
                   type="button"
                   onClick={() => setChartGroup(group)}
                   aria-haspopup="dialog"
-                  className="flex min-h-12 w-full items-center justify-between gap-2 border-b border-line px-4 text-left active:bg-surface-2"
+                  className="flex min-h-12 w-full items-center justify-between gap-2 pr-4 text-left active:opacity-60"
                 >
-                  <span className="min-w-0 truncate text-[17px] font-semibold text-chalk">{group.name}</span>
-                  <span className="flex shrink-0 items-center gap-0.5 text-[15px] text-blue-400">
-                    Chart
-                    <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <span className="min-w-0 truncate text-base font-semibold text-chalk">{group.name}</span>
+                  <span className="shrink-0 text-base text-blue-400">Chart</span>
                 </button>
+                {expanded && (
+                  <div className="py-2 pr-4">
+                    <input
+                      type="text"
+                      value={dateFilter}
+                      onChange={(e) => setDateFilter(e.target.value)}
+                      placeholder="Filter by date (e.g. 2026-03)"
+                      aria-label="Filter by date"
+                      autoComplete="off"
+                      className={inputClasses}
+                    />
+                  </div>
+                )}
                 {visibleEntries.length === 0 ? (
-                  <p className="px-4 py-3 text-[15px] text-chalk-dim">No entries match “{normalizedDateFilter}”.</p>
+                  <p className="py-3 pr-4 text-[15px] text-chalk-dim">No entries match “{normalizedDateFilter}”.</p>
                 ) : (
                   <ul className="divide-y divide-line">
                     {visibleEntries.map((entry) => {
-                      const isEditing = editingEntryId === entry.id
+                      const date = formatRecentDate(entry.date)
+                      const value = `${formatValue(entry[valueColumn])} ${unitSuffix}`
                       return (
-                        <li key={entry.id} className="flex min-h-12 items-center justify-between gap-2 py-0.5 pr-1 pl-4">
-                          <span className="text-[15px] tabular-nums text-chalk-dim">
-                            {formatDate(entry.date, { year: true })}
-                          </span>
-                          {isEditing ? (
-                            <span className="flex items-center">
-                              <input
-                                type="number"
-                                inputMode={inputProps.inputMode}
-                                min={inputProps.min}
-                                step={inputProps.step}
-                                autoFocus
-                                value={draftValue}
-                                onChange={(e) => setDraftValue(e.target.value)}
-                                aria-label={`New value for ${formatDate(entry.date, { year: true })}`}
-                                className="h-11 w-24 rounded-field bg-surface-2 px-3 text-right text-base tabular-nums text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                              />
-                              <span className="ml-1.5 text-caption text-chalk-dim">{unitSuffix}</span>
-                              <button
-                                type="button"
-                                onClick={() => saveEdit(entry.id)}
-                                disabled={!isPositiveNumber(parseInput(draftValue))}
-                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-blue-400 disabled:opacity-40"
-                                aria-label="Save entry"
-                              >
-                                <CheckIcon className="h-5 w-5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={cancelEdit}
-                                className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chalk-dim"
-                                aria-label="Cancel editing entry"
-                              >
-                                <CloseIcon className="h-5 w-5" />
-                              </button>
-                            </span>
+                        <li key={entry.id}>
+                          {entry.user_id === userId ? (
+                            <button
+                              type="button"
+                              onClick={() => startEdit(entry)}
+                              aria-haspopup="dialog"
+                              aria-label={`Edit ${date}, ${value}`}
+                              className={`${rowClasses} active:opacity-60`}
+                            >
+                              <span className="flex-1 text-chalk-dim">{date}</span>
+                              <span className="font-medium text-chalk">{value}</span>
+                              <ChevronRightIcon className="h-4 w-4 text-chalk-dim" aria-hidden="true" />
+                            </button>
                           ) : (
-                            <span className="flex min-h-11 items-center">
-                              <span className="pr-3 text-[15px] font-semibold tabular-nums text-chalk">
-                                {formatValue(entry[valueColumn])} {unitSuffix}
-                              </span>
-                              {entry.user_id === userId && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => startEdit(entry)}
-                                    aria-label={`Edit ${formatDate(entry.date, { year: true })} entry`}
-                                    className="h-11 rounded-full px-2 text-[15px] text-blue-400 active:text-blue-300"
-                                  >
-                                    Edit
-                                  </button>
-                                  <ConfirmDeleteButton
-                                    onConfirm={() => handleDelete(entry.id)}
-                                    label={`${formatDate(entry.date, { year: true })} entry`}
-                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-                                  />
-                                </>
-                              )}
-                            </span>
+                            <div className={rowClasses}>
+                              <span className="flex-1 text-chalk-dim">{date}</span>
+                              <span className="font-medium text-chalk">{value}</span>
+                            </div>
                           )}
                         </li>
                       )
                     })}
                   </ul>
                 )}
+                {group.entries.length > COLLAPSED_COUNT && (
+                  <button
+                    type="button"
+                    onClick={() => toggleExpanded(group.userId)}
+                    aria-expanded={expanded}
+                    className="flex min-h-12 w-full items-center pr-4 text-left text-base font-semibold text-blue-400 active:text-blue-300"
+                  >
+                    {expanded ? 'Show less' : `Show all ${group.entries.length}`}
+                  </button>
+                )}
               </Card>
             )
           })
         )}
       </div>
+
+      <Sheet open={logOpen} onClose={() => setLogOpen(false)} title={logLabel}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5 text-caption text-chalk-dim">
+            {placeholder}
+            <input
+              data-autofocus
+              type="number"
+              {...inputProps}
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              required
+              className={sheetFieldClasses}
+            />
+          </label>
+          <Button type="submit" variant="accent" loading={submitting} disabled={!isPositiveNumber(parseInput(inputValue))}>
+            Save
+          </Button>
+        </form>
+      </Sheet>
+
+      <Sheet
+        open={editing.open}
+        onClose={closeEdit}
+        title={editing.entry && formatDate(editing.entry.date, { year: true })}
+      >
+        {editing.entry && (
+          <form onSubmit={saveEdit} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-caption text-chalk-dim">
+              {chartLabel} ({unitSuffix})
+              <input
+                type="number"
+                {...inputProps}
+                value={draftValue}
+                onChange={(e) => setDraftValue(e.target.value)}
+                required
+                className={sheetFieldClasses}
+              />
+            </label>
+            <Button type="submit" variant="accent" disabled={!isPositiveNumber(parseInput(draftValue))}>
+              Save
+            </Button>
+            <ConfirmDeleteButton
+              key={editing.entry.id}
+              onConfirm={() => handleDelete(editing.entry.id)}
+              label={`${formatDate(editing.entry.date, { year: true })} entry`}
+              armedChildren="Tap again to delete"
+              className="h-[52px] w-full rounded-full bg-surface-2 text-[17px] font-semibold"
+              idleClassName="text-danger"
+            >
+              Delete entry
+            </ConfirmDeleteButton>
+          </form>
+        )}
+      </Sheet>
 
       <HistoryChartModal
         group={chartGroup}

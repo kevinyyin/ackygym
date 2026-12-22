@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import { fetchAll } from './fetchAll'
 import Card from './Card'
 import ExercisePicker from './ExercisePicker'
 import WorkoutDayModal from './WorkoutDayModal'
@@ -42,16 +43,15 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
     async function fetchResults() {
       setResults(null)
 
-      let query = supabase
-        .from('sets')
-        .select('id, weight, reps, exercise_id, is_pr, exercises(name), workouts!inner(date)')
-        .eq('user_id', userId)
-        .gte('workouts.date', startDate)
-        .lte('workouts.date', endDate)
-
-      if (exerciseFilter) query = query.eq('exercise_id', Number(exerciseFilter))
-
-      const { data, error } = await query
+      const { data, error } = await fetchAll(() => {
+        const query = supabase
+          .from('sets')
+          .select('id, weight, reps, exercise_id, is_pr, exercises(name), workouts!inner(date)')
+          .eq('user_id', userId)
+          .gte('workouts.date', startDate)
+          .lte('workouts.date', endDate)
+        return exerciseFilter ? query.eq('exercise_id', Number(exerciseFilter)) : query
+      })
       if (cancelled) return
 
       if (error) {
@@ -104,7 +104,8 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
               type="date"
               value={startDate}
               max={endDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              // iOS's Reset button sends '', which Postgres rejects as a date.
+              onChange={(e) => setStartDate(e.target.value || getDateDaysAgoString(30))}
               aria-label="From date"
               className={inputClasses}
             />
@@ -114,7 +115,7 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
               value={endDate}
               min={startDate}
               max={getTodayDateString()}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => setEndDate(e.target.value || getTodayDateString())}
               aria-label="To date"
               className={inputClasses}
             />

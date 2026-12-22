@@ -9,9 +9,10 @@ import CreatineTracker from './CreatineTracker'
 import { groupByUser, groupSetsByExercise } from './groupByUser'
 import { WEEKDAY_NAME } from './weekdays'
 import { getTodayDateString } from './dateUtils'
-import { logSet, setsSettled } from './logSet'
+import { logSet, recomputeIsPr, setsSettled } from './logSet'
 import { toDisplayWeight } from './weightUnits'
-import { NoteIcon, TrophyIcon, RepeatIcon, CloseIcon, PlusIcon } from './icons'
+import { TrophyIcon, RepeatIcon, PlusIcon } from './icons'
+import SetActionsSheet from './SetActionsSheet'
 import ConfirmModal from './ConfirmModal'
 import UndoToast from './UndoToast'
 import { useDeferredDelete } from './useDeferredDelete'
@@ -19,14 +20,11 @@ import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import { useSelection, toggled } from './useSelection'
 import SelectControls from './SelectControls'
-import { usePersistedState } from './usePersistedState'
 import { fetchExercises, fetchRoutines } from './library'
 
 const TODAYS_SETS_COLLAPSED_COUNT = 8
 // String ids are optimistic rows still saving (see handleLogSet).
 const isSaving = (set) => typeof set.id === 'string'
-// 16px icons get a 28px touch target; the 12px row gap keeps neighbours from overlapping.
-const ICON_HIT = "relative shrink-0 after:absolute after:-inset-1.5 after:content-['']"
 
 function Home({
   session,
@@ -49,13 +47,7 @@ function Home({
   const [todaysSets, setTodaysSets] = useCachedState(`home:todaysSets:${today}`, [])
   const [todaysSetsLoaded, setTodaysSetsLoaded] = useCachedState(`home:todaysSetsLoaded:${today}`, false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const [editingNoteId, setEditingNoteId] = useState(null)
-  const [noteDraft, setNoteDraft] = useState('')
-  // Persisted so a returning user's open sections stay open, and expanded by
-  // default (unlike other optional cards) — these are the two things people
-  // open the app to do, so a first-timer shouldn't need a "Show" tap first.
-  const [showLogSet, setShowLogSet] = usePersistedState('gym-tracker:home-show-log-set', true)
-  const [showTodaysSets, setShowTodaysSets] = usePersistedState('gym-tracker:home-show-todays-sets', true)
+  const [setActions, setSetActions] = useState({ open: false, target: null, opens: 0 })
   // Mid-routine, the general form stays folded until asked for.
   const [showOtherLog, setShowOtherLog] = useState(false)
   const [routines, setRoutines] = useCachedState('home:routines', [])
@@ -135,6 +127,7 @@ function Home({
   const suggestedRoutine = todaysScheduleEntry?.routine_id
     ? routines.find((r) => r.id === todaysScheduleEntry.routine_id)
     : null
+  const exerciseCount = suggestedRoutine?.routine_exercises.length
   // "Rest day" only means something once a week has been planned.
   const hasSchedule = schedule.some((s) => s.user_id === session.user.id && s.routine_id)
 
@@ -160,7 +153,6 @@ function Home({
         workouts: { date: today },
       },
     ])
-    setShowTodaysSets(true)
     onSetLogged()
 
     const result = await logSet({ userId: session.user.id, exerciseId, weight, reps })
@@ -185,6 +177,7 @@ function Home({
 
   // Single and bulk deletes share one path (and one Undo); a single delete is one id.
   function stageSetDelete(ids, message) {
+    const exerciseIds = new Set(todaysSets.filter((s) => ids.includes(s.id)).map((s) => s.exercise_id))
     stageDelete({
       ids,
       message,
@@ -198,18 +191,36 @@ function Home({
         // Dropped locally before the refetch so the rows can't reappear in
         // the gap between the delete landing and fresh data arriving.
         setTodaysSets((current) => current.filter((s) => !ids.includes(s.id)))
+        // Deleting a PR hands the trophy to the next-best set.
+        const results = await Promise.all([...exerciseIds].map((id) => recomputeIsPr(session.user.id, id)))
+        const prError = results.find((r) => r.error)?.error
+        if (prError && isForeground) onError(prError.message)
         setRefreshKey((key) => key + 1)
       },
     })
   }
 
-  function handleDeleteSet(set, exerciseName) {
-    stageSetDelete([set.id], `${exerciseName} set deleted`)
+  function handleDeleteSet(set) {
+    stageSetDelete([set.id], `${set.exercises.name} set deleted`)
   }
 
-  function toggleShowTodaysSets() {
-    setShowTodaysSets(!showTodaysSets)
-    selection.exit()
+  // Shows the new numbers at once; a failed save puts the old ones back.
+  async function handleEditSet(set, { weight, reps }) {
+    if (weight === set.weight && reps === set.reps) return
+    onError('')
+    const show = (values) =>
+      setTodaysSets((current) => current.map((s) => (s.id === set.id ? { ...s, ...values } : s)))
+    show({ weight, reps })
+    const { error } = await supabase.from('sets').update({ weight, reps }).eq('id', set.id)
+    if (error) {
+      show({ weight: set.weight, reps: set.reps })
+      onError(error.message)
+      return
+    }
+    // The edit can win or lose the trophy, for this set or a later one.
+    const { error: prError } = await recomputeIsPr(session.user.id, set.exercise_id)
+    if (prError) onError(prError.message)
+    setRefreshKey((key) => key + 1)
   }
 
   function handleBulkDelete() {
@@ -223,19 +234,13 @@ function Home({
     setExpandedTodaysUserIds((current) => toggled(current, userId))
   }
 
-  function openNoteEditor(set) {
-    setEditingNoteId(set.id)
-    setNoteDraft(set.note ?? '')
-  }
-
-  // Closes and shows the note at once; a failed save puts the old note back.
+  // Shows the note at once; a failed save puts the old note back.
   async function handleSaveNote(setId, note) {
     onError('')
     const nextNote = note.trim() || null
     const previousNote = todaysSets.find((s) => s.id === setId)?.note ?? null
     const setNote = (value) =>
       setTodaysSets((current) => current.map((s) => (s.id === setId ? { ...s, note: value } : s)))
-    setEditingNoteId(null)
     if (nextNote === previousNote) return
     setNote(nextNote)
     const { error } = await supabase.from('sets').update({ note: nextNote }).eq('id', setId)
@@ -246,38 +251,30 @@ function Home({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       {/* Mid-routine the routine card is the page; the day summary steps aside. */}
       {!activeRoutine && (
-        <div className="grid grid-cols-2 gap-3">
-          <Card className="flex flex-col justify-between p-4">
-            <p className="font-mono text-[11px] tracking-wide text-chalk-dim uppercase">
+        <Card className="flex min-h-[76px] items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-headline text-chalk">
+              {suggestedRoutine?.name || (hasSchedule ? 'Rest day' : 'Nothing scheduled')}
+            </h2>
+            <p className="text-caption text-chalk-dim">
               {WEEKDAY_NAME[todayDayOfWeek]}
+              {suggestedRoutine && `, ${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'}`}
             </p>
-            <div className="mt-3 flex flex-col items-start gap-3">
-              <p className="font-display text-2xl leading-[0.95] tracking-tight text-chalk uppercase">
-                {suggestedRoutine?.name || (hasSchedule ? 'Rest day' : 'Nothing scheduled')}
-              </p>
-              {suggestedRoutine && !activeRoutine && (
-                <button
-                  type="button"
-                  onClick={() => onActiveRoutineChange(suggestedRoutine)}
-                  className="rounded-md bg-blue-500 px-3 py-1.5 font-body text-sm font-bold text-onblue active:bg-blue-600"
-                >
-                  Start
-                </button>
-              )}
-            </div>
-          </Card>
-          <Card className="flex flex-col justify-between p-4">
-            <p className="font-mono text-[11px] tracking-wide text-chalk-dim uppercase">
-              Your sets today
-            </p>
-            <p className="mt-3 font-mono text-4xl font-bold text-blue-400">
-              {ownTodaysSets.length}
-            </p>
-          </Card>
-        </div>
+          </div>
+          {suggestedRoutine && (
+            <button
+              type="button"
+              onClick={() => onActiveRoutineChange(suggestedRoutine)}
+              aria-label={`Start ${suggestedRoutine.name}`}
+              className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-base font-semibold text-onblue active:bg-blue-600"
+            >
+              Start
+            </button>
+          )}
+        </Card>
       )}
 
       {activeRoutine && (
@@ -317,20 +314,20 @@ function Home({
         </button>
       ) : (
         <Card className="p-4">
-          <div className="-my-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-headline text-chalk">{activeRoutine ? 'Log something else' : 'Log a set'}</h2>
-            <button
-              type="button"
-              onClick={() => (activeRoutine ? setShowOtherLog(false) : setShowLogSet(!showLogSet))}
-              aria-expanded={Boolean(activeRoutine || showLogSet)}
-              className="-mr-2 h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-blue-400 active:text-blue-300"
-            >
-              {activeRoutine || showLogSet ? 'Hide' : 'Show'}
-            </button>
+            {activeRoutine && (
+              <button
+                type="button"
+                onClick={() => setShowOtherLog(false)}
+                className="-my-2.5 -mr-2 h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-blue-400 active:text-blue-300"
+              >
+                Hide
+              </button>
+            )}
           </div>
-          {(activeRoutine || showLogSet) && (
-            <div className="mt-3">
-              <WorkoutForm
+          <div className="mt-3">
+            <WorkoutForm
               exercises={exercises}
               routines={routines}
               userId={session.user.id}
@@ -339,8 +336,7 @@ function Home({
               onLogSet={handleLogSet}
               onError={onError}
             />
-            </div>
-          )}
+          </div>
         </Card>
       )}
 
@@ -364,23 +360,21 @@ function Home({
         </div>
       )}
 
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-headline text-chalk">Today&apos;s sets</h2>
-          <button
-            type="button"
-            onClick={toggleShowTodaysSets}
-            className="shrink-0 font-mono text-[11px] tracking-wide text-chalk-dim uppercase hover:text-blue-400"
-          >
-            {showTodaysSets ? 'Hide' : 'Show'}
-          </button>
+      <div className="mt-3 flex flex-col gap-3">
+        <div className="flex min-h-11 items-center justify-between gap-2 px-1">
+          <h2 className="text-headline text-chalk">
+            Today&apos;s sets
+            {ownTodaysSets.length > 0 && (
+              <span className="ml-1.5 text-[15px] font-normal text-chalk-dim tabular-nums">{ownTodaysSets.length}</span>
+            )}
+          </h2>
+          {ownSetIds.length > 0 && (
+            <div className="-mr-2 flex">
+              <SelectControls selection={selection} ids={ownSetIds} />
+            </div>
+          )}
         </div>
-        {showTodaysSets && ownSetIds.length > 0 && (
-          <div className="flex justify-end gap-3">
-            <SelectControls selection={selection} ids={ownSetIds} />
-          </div>
-        )}
-        {!showTodaysSets ? null : !todaysSetsLoaded ? (
+        {!todaysSetsLoaded ? (
           <div aria-busy="true" className="flex flex-col gap-3">
             <span className="sr-only">Loading</span>
             <Skeleton className="h-24" />
@@ -388,7 +382,7 @@ function Home({
           </div>
         ) : groupedSets.length === 0 ? (
           <Card className="p-4">
-            <p className="text-sm text-chalk-dim">No sets logged yet today.</p>
+            <p className="text-[15px] text-chalk-dim">No sets logged yet today.</p>
           </Card>
         ) : (
           groupedSets.map((group) => {
@@ -399,119 +393,39 @@ function Home({
               : exerciseGroups.slice(0, TODAYS_SETS_COLLAPSED_COUNT)
 
             return (
-              <Card key={group.userId} className="overflow-hidden">
-                <h3 className="border-b border-line px-4 py-2 font-mono text-[11px] tracking-wide text-chalk-dim uppercase">
-                  {group.name}
-                </h3>
-                <div className="divide-y divide-line">
-                  {visibleExerciseGroups.map((exerciseGroup) => (
-                    <div key={exerciseGroup.exerciseId} className="px-4 py-3">
-                      <p className="font-medium text-chalk">{exerciseGroup.name}</p>
-                      <ul className="mt-1.5 flex flex-col gap-1.5">
-                        {exerciseGroup.sets.map((set, i) => {
-                          const showWeight =
-                            i === 0 || set.weight !== exerciseGroup.sets[i - 1].weight
-
-                          return (
-                            <li
-                              key={set.id}
-                              aria-busy={isSaving(set)}
-                              className={`flex flex-col gap-1 transition-opacity ${isSaving(set) ? 'opacity-50' : ''}`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 font-mono text-sm text-chalk-dim">
-                                  {showWeight && (
-                                    <>
-                                      {toDisplayWeight(set.weight, weightUnit)}
-                                      {weightUnit}
-                                      <span className="text-chalk-dim/60">×</span>
-                                    </>
-                                  )}
-                                  {set.reps}
-                                  {set.is_pr && (
-                                    <TrophyIcon
-                                      className="h-3.5 w-3.5 shrink-0 text-amber"
-                                      aria-label="New PR"
-                                    />
-                                  )}
-                                </span>
-                                <span className="flex items-center gap-3">
-                                  {set.user_id === session.user.id &&
-                                    !isSaving(set) &&
-                                    (selectMode ? (
-                                      <input
-                                        type="checkbox"
-                                        checked={selectedSetIds.has(set.id)}
-                                        onChange={() => selection.toggle(set.id)}
-                                        aria-label={`Select ${exerciseGroup.name} set`}
-                                        className="h-4 w-4 accent-blue-500"
-                                      />
-                                    ) : (
-                                      <>
-                                        <button
-                                          onClick={() => openNoteEditor(set)}
-                                          aria-label={`Note for ${exerciseGroup.name} set`}
-                                          className={`${ICON_HIT} text-chalk-dim hover:text-blue-400`}
-                                        >
-                                          <NoteIcon className="h-4 w-4" />
-                                        </button>
-                                        <button
-                                          onClick={() => handleRepeatSet(set)}
-                                          aria-label={`Repeat ${exerciseGroup.name} set`}
-                                          className={`${ICON_HIT} text-chalk-dim hover:text-blue-400`}
-                                        >
-                                          <RepeatIcon className="h-4 w-4" />
-                                        </button>
-                                        {/* One tap: the Undo toast is the confirmation and the safety net. */}
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteSet(set, exerciseGroup.name)}
-                                          aria-label={`Delete ${exerciseGroup.name} set`}
-                                          className={`${ICON_HIT} text-chalk-dim hover:text-danger`}
-                                        >
-                                          <CloseIcon className="h-4 w-4" />
-                                        </button>
-                                      </>
-                                    ))}
-                                </span>
-                              </div>
-
-                              {editingNoteId === set.id ? (
-                                <input
-                                  autoFocus
-                                  type="text"
-                                  value={noteDraft}
-                                  onChange={(e) => setNoteDraft(e.target.value)}
-                                  onBlur={() => handleSaveNote(set.id, noteDraft)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') e.currentTarget.blur()
-                                    if (e.key === 'Escape') setEditingNoteId(null)
-                                  }}
-                                  placeholder="Add a note…"
-                                  className="w-full rounded-md border border-line bg-surface-2 px-2 py-1 font-body text-base text-chalk placeholder:text-chalk-dim focus:border-blue-500 focus:outline-none"
-                                />
-                              ) : (
-                                set.note && (
-                                  <p className="truncate text-xs text-chalk-dim italic">{set.note}</p>
-                                )
-                              )}
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
+              <section key={group.userId} className="flex flex-col gap-3 not-last:mb-3">
+                <h3 className="-mt-2 -mb-1 px-1 text-caption text-chalk-dim">{group.name}</h3>
+                {visibleExerciseGroups.map((exerciseGroup) => (
+                  <Card key={exerciseGroup.exerciseId} className="overflow-hidden pl-4">
+                    <h4 className="pt-3 pr-4 pb-2 text-base font-semibold text-chalk">{exerciseGroup.name}</h4>
+                    <ul>
+                      {exerciseGroup.sets.map((set, i) => (
+                        <SetRow
+                          key={set.id}
+                          set={set}
+                          number={i + 1}
+                          weightUnit={weightUnit}
+                          isOwn={set.user_id === session.user.id}
+                          selection={selection}
+                          onOpen={() =>
+                            setSetActions(({ opens }) => ({ open: true, target: { set, number: i + 1 }, opens: opens + 1 }))
+                          }
+                          onRepeat={() => handleRepeatSet(set)}
+                        />
+                      ))}
+                    </ul>
+                  </Card>
+                ))}
                 {exerciseGroups.length > TODAYS_SETS_COLLAPSED_COUNT && (
                   <button
                     type="button"
                     onClick={() => toggleTodaysExpanded(group.userId)}
-                    className="w-full border-t border-line bg-surface-2 py-2 font-mono text-[11px] tracking-wide text-chalk-dim uppercase active:border-blue-500 active:text-blue-400"
+                    className="h-11 self-start px-1 text-[15px] font-semibold text-blue-400 active:text-blue-300"
                   >
-                    {todaysExpanded ? 'Show less' : `Show all (${exerciseGroups.length})`}
+                    {todaysExpanded ? 'Show less' : `Show all ${exerciseGroups.length} exercises`}
                   </button>
                 )}
-              </Card>
+              </section>
             )
           })
         )}
@@ -519,13 +433,24 @@ function Home({
           <button
             type="button"
             onClick={() => setConfirmBulkDelete(true)}
-            className="w-full rounded-md border border-danger px-4 py-2 font-body text-sm font-bold text-danger active:bg-danger/10"
+            className="h-11 w-full rounded-full bg-surface text-[15px] font-semibold text-danger active:bg-surface-2"
           >
             Delete {selectedSetIds.size} selected
           </button>
         )}
       </div>
 
+      <SetActionsSheet
+        open={setActions.open}
+        target={setActions.target}
+        openCount={setActions.opens}
+        weightUnit={weightUnit}
+        onClose={() => setSetActions((current) => ({ ...current, open: false }))}
+        onRepeat={handleRepeatSet}
+        onEdit={handleEditSet}
+        onSaveNote={handleSaveNote}
+        onDelete={handleDeleteSet}
+      />
 
       <ConfirmModal
         open={confirmBulkDelete}
@@ -537,6 +462,69 @@ function Home({
 
       <UndoToast message={message} onUndo={undo} />
     </div>
+  )
+}
+
+// Your own rows open the actions sheet, or toggle in select mode; repeating
+// keeps its own button because it's what you tap between sets.
+function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat }) {
+  const saving = isSaving(set)
+  const label = `${toDisplayWeight(set.weight, weightUnit)} ${weightUnit} × ${set.reps}`
+  const name = `${set.exercises.name} set ${number}, ${label}`
+  const rowClasses = 'flex min-h-12 min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left'
+  const content = (
+    <>
+      <span className="w-4 shrink-0 text-caption text-chalk-dim tabular-nums">{number}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5 text-base font-medium text-chalk tabular-nums">
+          {label}
+          {set.is_pr && <TrophyIcon className="h-4 w-4 shrink-0 text-amber" role="img" aria-label="New PR" />}
+        </span>
+        {set.note && <span className="block truncate text-caption text-chalk-dim">{set.note}</span>}
+      </span>
+    </>
+  )
+
+  return (
+    <li
+      aria-busy={saving}
+      className={`flex items-center border-t border-line pr-1 transition-opacity ${saving ? 'opacity-50' : ''}`}
+    >
+      {!isOwn || saving ? (
+        <div className={rowClasses}>{content}</div>
+      ) : selection.selectMode ? (
+        <label className={`${rowClasses} pr-3`}>
+          {content}
+          <input
+            type="checkbox"
+            checked={selection.selectedIds.has(set.id)}
+            onChange={() => selection.toggle(set.id)}
+            aria-label={`Select ${name}`}
+            className="h-5 w-5 shrink-0 accent-blue-500"
+          />
+        </label>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-haspopup="dialog"
+            aria-label={[name, set.is_pr && 'new PR', set.note].filter(Boolean).join(', ')}
+            className={`${rowClasses} active:opacity-60`}
+          >
+            {content}
+          </button>
+          <button
+            type="button"
+            onClick={onRepeat}
+            aria-label={`Log ${name} again`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-blue-400 active:bg-surface-2"
+          >
+            <RepeatIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </li>
   )
 }
 

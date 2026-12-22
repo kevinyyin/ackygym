@@ -19,7 +19,8 @@ export function useModalFocusTrap(active) {
     previouslyFocusedRef.current = document.activeElement
     const container = containerRef.current
     const focusable = container?.querySelectorAll(FOCUSABLE_SELECTOR)
-    ;(focusable?.[0] ?? container)?.focus({ preventScroll: true })
+    // A sheet that opens to type in marks its field, so the keyboard comes up at once.
+    ;(container?.querySelector('[data-autofocus]') ?? focusable?.[0] ?? container)?.focus({ preventScroll: true })
 
     function handleKeyDown(e) {
       if (e.key !== 'Tab' || !container) return
@@ -41,7 +42,7 @@ export function useModalFocusTrap(active) {
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
-      previouslyFocusedRef.current?.focus?.()
+      previouslyFocusedRef.current?.focus?.({ preventScroll: true })
     }
   }, [active])
 

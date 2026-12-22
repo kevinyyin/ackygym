@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useCachedState } from './pageCache'
 import { fetchLastSet } from './lastSet'
 import { groupByMuscle } from './exerciseGrouping'
-import { BarbellIcon } from './icons'
+import { BarbellIcon, SlidersIcon } from './icons'
 import PlateCalculatorModal from './PlateCalculatorModal'
 import ExercisePicker from './ExercisePicker'
 import Button from './Button'
@@ -99,64 +99,79 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
 
   const pickerClasses =
     'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
-  // The two numbers are what you check between sets, so they read large.
+  // The two numbers are what you check between sets, so they read large. The
+  // label sits inside the field; the input fills it, so any tap lands on it.
   const numberClasses =
-    'h-14 w-full min-w-0 rounded-field bg-surface-2 px-4 text-[22px] font-semibold tabular-nums text-chalk placeholder:text-[17px] placeholder:font-normal placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
-  const labelClasses = 'flex min-w-0 flex-col gap-1.5 text-caption text-chalk-dim'
+    'h-[68px] w-full min-w-0 rounded-field bg-surface-2 px-4 pt-6 text-[26px] font-semibold tabular-nums text-chalk placeholder:font-normal placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const labelClasses = 'relative block min-w-0'
+  const labelTextClasses = 'pointer-events-none absolute top-2.5 left-4 z-1 text-caption text-chalk-dim'
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      {routines.length > 0 && (
-        <select
-          value={routineId}
-          onChange={(e) => handleRoutineChange(e.target.value)}
-          aria-label="Show exercises from"
-          className={pickerClasses}
-        >
-          <option value="">All exercises</option>
-          {routines.map((routine) => (
-            <option key={routine.id} value={routine.id}>
-              {routine.name}
-            </option>
-          ))}
-        </select>
+      <div className="relative">
+        <ExercisePicker
+          exercises={availableExercises}
+          value={selectedExerciseId}
+          onChange={setExerciseId}
+          placeholder="Search exercises"
+          emptyMessage={selectedRoutine ? 'No exercises in this routine' : 'No exercises yet'}
+          inputClassName={`${pickerClasses} ${routines.length > 0 ? 'pr-12' : ''}`}
+        />
+        {/* The native picker, invisible over the icon. */}
+        {routines.length > 0 && (
+          <span
+            className={`absolute top-0 right-0 flex h-11 w-12 items-center justify-center rounded-field focus-within:ring-2 focus-within:ring-blue-500 ${selectedRoutine ? 'text-blue-400' : 'text-chalk-dim'}`}
+          >
+            <SlidersIcon className="h-5 w-5" aria-hidden="true" />
+            <select
+              value={routineId}
+              onChange={(e) => handleRoutineChange(e.target.value)}
+              aria-label="Show exercises from"
+              className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
+            >
+              <option value="">All exercises</option>
+              {routines.map((routine) => (
+                <option key={routine.id} value={routine.id}>
+                  {routine.name}
+                </option>
+              ))}
+            </select>
+          </span>
+        )}
+      </div>
+      {selectedRoutine && (
+        <p className="-mt-1 px-1 text-caption text-chalk-dim">Showing {selectedRoutine.name} exercises only</p>
       )}
-      <ExercisePicker
-        exercises={availableExercises}
-        value={selectedExerciseId}
-        onChange={setExerciseId}
-        placeholder="Search exercises"
-        emptyMessage={selectedRoutine ? 'No exercises in this routine' : 'No exercises yet'}
-        inputClassName={pickerClasses}
-      />
       {/* Visible labels: the fields prefill from your last set, so a
           placeholder would never show and "50" alone doesn't say kg or reps. */}
-      <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+      <div className="-mt-1 grid grid-cols-2 gap-2">
+        <div className="relative">
+          <label className={labelClasses}>
+            <span className={labelTextClasses}>Weight, {weightUnit}</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              placeholder="0"
+              required
+              className={`${numberClasses} pr-11 max-[350px]:text-[18px]`}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowCalculator(true)}
+            aria-label="Plate calculator"
+            aria-haspopup="dialog"
+            className="absolute right-0.5 bottom-0.5 flex h-11 w-11 items-center justify-center rounded-full text-chalk-dim active:text-chalk"
+          >
+            <BarbellIcon className="h-5 w-5" />
+          </button>
+        </div>
         <label className={labelClasses}>
-          Weight ({weightUnit})
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            placeholder="0"
-            required
-            className={numberClasses}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => setShowCalculator(true)}
-          aria-label="Plate calculator"
-          aria-haspopup="dialog"
-          className="flex h-14 w-12 items-center justify-center rounded-field bg-surface-2 text-chalk-dim active:text-chalk"
-        >
-          <BarbellIcon className="h-5 w-5" />
-        </button>
-        <label className={labelClasses}>
-          Reps
+          <span className={labelTextClasses}>Reps</span>
           <input
             type="number"
             inputMode="numeric"
@@ -173,7 +188,6 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
       <Button
         type="submit"
         variant="accent"
-        className="mt-1"
         disabled={!selectedExerciseId || !isValidSet({ weight, reps })}
       >
         Log set

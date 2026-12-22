@@ -22,3 +22,8 @@ export function formatDate(dateStr, { year = false } = {}) {
     ...(year ? { year: 'numeric' } : {}),
   })
 }
+
+// The year only when it isn't this one.
+export function formatRecentDate(dateStr) {
+  return formatDate(dateStr, { year: !dateStr.startsWith(`${new Date().getFullYear()}-`) })
+}

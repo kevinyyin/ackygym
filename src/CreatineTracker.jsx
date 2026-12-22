@@ -77,15 +77,15 @@ function CreatineTracker({ session, profiles, onError }) {
       role="checkbox"
       aria-checked={taken}
       onClick={handleToggle}
-      className="flex min-h-16 items-center justify-between gap-3 rounded-field bg-surface px-4 py-3 text-left active:bg-surface-2"
+      className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-left active:bg-surface-2"
     >
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[15px] font-medium text-chalk">Creatine</span>
+        <span className="text-base font-medium text-chalk">Creatine</span>
         <span className="truncate text-caption text-chalk-dim">{othersLine}</span>
       </span>
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-          taken ? 'border-blue-500 bg-blue-500 text-onblue' : 'border-line text-transparent'
+          taken ? 'border-blue-500 bg-blue-500 text-onblue' : 'border-chalk-dim text-transparent'
         }`}
       >
         <CheckIcon className="h-4 w-4" />

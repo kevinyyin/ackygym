@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient'
 import { getTodayDateString } from './dateUtils'
 import { prTracker } from './pr'
+import { fetchAll } from './fetchAll'
 
 // Calls run one at a time: the UI no longer waits on a save before allowing
 // the next tap, and overlapping calls would each create today's workout or
@@ -36,7 +37,9 @@ async function insertSets(userId, sets) {
     { data: priorSets, error: priorSetsError },
   ] = await Promise.all([
     supabase.from('workouts').select('id').eq('user_id', userId).eq('date', today).maybeSingle(),
-    supabase.from('sets').select('exercise_id, weight, reps').eq('user_id', userId).in('exercise_id', exerciseIds),
+    fetchAll(() =>
+      supabase.from('sets').select('exercise_id, weight, reps').eq('user_id', userId).in('exercise_id', exerciseIds)
+    ),
   ])
 
   if (workoutSelectError) return { error: workoutSelectError }

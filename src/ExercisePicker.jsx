@@ -28,16 +28,26 @@ function ExercisePicker({
     setSearch(selected?.name ?? '')
   }
 
+  // Closing without a pick puts the selected name back: leftover search text
+  // would show one exercise while the form logs another.
+  const selectedName = selected?.name ?? ''
+  function close() {
+    setOpen(false)
+    setSearch(selectedName)
+  }
+
   useEffect(() => {
     if (!open) return
 
     function handlePointerDown(e) {
-      if (!rootRef.current?.contains(e.target)) setOpen(false)
+      if (rootRef.current?.contains(e.target)) return
+      setOpen(false)
+      setSearch(selectedName)
     }
 
     document.addEventListener('pointerdown', handlePointerDown)
     return () => document.removeEventListener('pointerdown', handlePointerDown)
-  }, [open])
+  }, [open, selectedName])
 
   const normalized = search.trim().toLowerCase()
   const filtered = normalized
@@ -51,8 +61,24 @@ function ExercisePicker({
     onChange(String(exercise.id))
   }
 
+  function handleKeyDown(e) {
+    if (e.key !== 'Enter' || !open) return
+    e.preventDefault() // would submit the form with the previous exercise
+    if (!normalized) return close()
+    const match = filtered.find((ex) => ex.name.toLowerCase() === normalized) ?? groups[0]?.items[0]
+    if (match) selectExercise(match)
+  }
+
   return (
-    <div ref={rootRef} className="relative min-w-0">
+    <div
+      ref={rootRef}
+      className="relative min-w-0"
+      // Tabbing away only: with no relatedTarget it's the iOS keyboard being
+      // dismissed, often to see more of the list.
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close()
+      }}
+    >
       <input
         type="text"
         value={search}
@@ -64,6 +90,7 @@ function ExercisePicker({
           e.target.select()
           setOpen(true)
         }}
+        onKeyDown={handleKeyDown}
         placeholder={exercises.length === 0 ? emptyMessage : placeholder}
         disabled={exercises.length === 0}
         autoComplete="off"

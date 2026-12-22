@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
+import { fetchAll } from './fetchAll'
 import { WEEKDAY_SHORT } from './weekdays'
 import { toDateString, formatDate } from './dateUtils'
 import { displayName } from './displayName'
@@ -306,10 +307,12 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
     async function fetchSets() {
       const { start } = getContributionRange()
 
-      const { data, error } = await supabase
-        .from('sets')
-        .select('id, user_id, exercise_id, workouts!inner(date)')
-        .gte('workouts.date', toDateString(start))
+      const { data, error } = await fetchAll(() =>
+        supabase
+          .from('sets')
+          .select('id, user_id, exercise_id, workouts!inner(date)')
+          .gte('workouts.date', toDateString(start))
+      )
 
       if (error) {
         onError(error.message)

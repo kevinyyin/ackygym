@@ -3,7 +3,7 @@ import SegmentedControl from './SegmentedControl'
 
 function TabSection({ segments, layoutId }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <SegmentedControl segments={segments} layoutId={layoutId} />
       <Outlet />
     </div>
