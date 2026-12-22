@@ -19,7 +19,7 @@ import Sheet from './Sheet'
 
 function GroupHeader({ children }) {
   return (
-    <p className="mb-1.5 px-1 text-caption text-chalk-dim">
+    <p className="mb-1.5 text-caption text-chalk-dim">
       {children}
     </p>
   )
@@ -114,11 +114,12 @@ function RepRangeField({ routineExercise, ownRoutineIds, onSaved, onError }) {
         onClick={openSheet}
         aria-haspopup="dialog"
         aria-label={`Rep range for ${name}: ${range ? `${range} reps` : 'not set'}`}
-        className={`flex h-11 shrink-0 items-center rounded-full px-3 text-caption tabular-nums active:bg-surface-2 ${
-          range ? 'text-chalk' : 'text-chalk-dim'
-        }`}
+        className="flex min-h-14 min-w-0 flex-1 flex-col justify-center rounded-field px-1 text-left active:bg-surface-2"
       >
-        {range ? `${range} reps` : 'Set reps'}
+        <span className="w-full truncate text-base font-medium text-chalk">{name}</span>
+        <span className={`text-caption tabular-nums ${range ? 'text-chalk-dim' : 'text-blue-400'}`}>
+          {range ? `${range} reps` : 'Set reps'}
+        </span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={`${name} · reps`}>
         <form onSubmit={handleSave} className="flex flex-col gap-4">
@@ -199,13 +200,13 @@ function AddExerciseToRoutine({ routine, availableExercises, repRangeFor, onAdde
         value={exerciseId}
         onChange={setExerciseId}
         placeholder="Search exercises to add"
-        inputClassName="h-11 w-full min-w-0 bg-surface px-4 rounded-field text-base text-chalk placeholder:text-chalk-dim focus:outline-none focus:ring-2 focus:ring-blue-500"
+        inputClassName="h-11 w-full min-w-0 bg-surface-2 px-4 rounded-field text-base text-chalk placeholder:text-chalk-dim focus:outline-none focus:ring-2 focus:ring-blue-500"
       />
       <div className="flex gap-2">
         <button
           type="button"
           onClick={onCancel}
-          className="h-11 flex-1 rounded-full bg-surface text-[15px] font-semibold text-chalk-dim active:text-chalk"
+          className="h-11 flex-1 rounded-full bg-surface-2 text-[15px] font-semibold text-chalk-dim active:text-chalk"
         >
           Done
         </button>
@@ -304,18 +305,18 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
   }
 
   if (items.length === 0) {
-    return <p className="px-1 text-[15px] text-chalk-dim">No exercises yet.</p>
+    return <p className="text-[15px] text-chalk-dim">No exercises yet.</p>
   }
 
   return (
-    <ul className="relative flex flex-col gap-1.5">
+    <ul className="relative -mx-3 flex flex-col gap-1">
       {items.map((re, index) => (
         <motion.li
           key={re.id}
           layout="position"
           transition={snappy}
           data-reorder-id={re.id}
-          className="flex min-h-14 items-center gap-1 rounded-field bg-surface pr-1"
+          className="flex min-h-14 items-center bg-surface"
         >
           {/* Touch drag only; the arrows below are the keyboard/VoiceOver path. */}
           <button
@@ -326,7 +327,7 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerCancel}
-            className="flex h-11 w-9 shrink-0 touch-none cursor-grab items-center justify-center text-chalk-dim active:cursor-grabbing"
+            className="flex h-11 w-11 shrink-0 touch-none cursor-grab items-center justify-center text-chalk-dim active:cursor-grabbing"
           >
             <GripIcon className="h-5 w-5" />
           </button>
@@ -350,7 +351,6 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
           >
             <ChevronRightIcon className="h-5 w-5 rotate-90" />
           </button>
-          <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-chalk">{re.exercises.name}</span>
           <RepRangeField
             key={`${re.rep_min}-${re.rep_max}`}
             routineExercise={re}
@@ -414,29 +414,28 @@ function DayToggles({ routine, schedule, userId, onPlan, onChanged, onError }) {
         onClick={() => toggleDay(day)}
         aria-pressed={linked}
         aria-label={WEEKDAY_NAME[day]}
-        className={`h-11 min-w-0 flex-1 rounded-full border text-[13px] font-semibold transition-colors ${
-          linked
-            ? 'border-blue-500 bg-blue-500 text-onblue'
-            : `bg-surface text-chalk-dim ${takenDays.has(day) ? 'border-dashed border-chalk-dim/60' : 'border-transparent'}`
-        }`}
+        className="h-11 px-0.5"
       >
-        {WEEKDAY_SHORT[day].slice(0, 2)}
+        <span
+          className={`flex h-full items-center justify-center rounded-full border text-[13px] font-semibold transition-colors ${
+            linked
+              ? 'border-blue-500 bg-blue-500 text-onblue'
+              : `bg-surface-2 text-chalk-dim ${takenDays.has(day) ? 'border-dashed border-chalk-dim/60' : 'border-transparent'}`
+          }`}
+        >
+          {WEEKDAY_SHORT[day].slice(0, 2)}
+        </span>
       </button>
     )
   }
 
-  // Split into weekday/weekend clusters (5 + 2) instead of one undifferentiated
-  // 7-button row, so this stays within the ~4-items-per-group chunking guideline.
+  // The gaps between days are inside the buttons, so each stays 44px wide.
+  // Seven don't fit that on the narrowest phones: the weekend wraps there.
   return (
     <>
-      <div className="flex gap-2">
-        <div className="flex flex-1 gap-1">{WEEKDAY_ORDER.slice(0, 5).map(renderDayButton)}</div>
-        <div className="flex gap-1" style={{ flexBasis: '28.5%' }}>
-          {WEEKDAY_ORDER.slice(5).map(renderDayButton)}
-        </div>
-      </div>
+      <div className="-mx-2 grid grid-cols-5 gap-y-1 min-[375px]:grid-cols-7">{WEEKDAY_ORDER.map(renderDayButton)}</div>
       {takenElsewhere.length > 0 && (
-        <p className="px-1 text-caption text-chalk-dim">
+        <p className="text-caption text-chalk-dim">
           {[...groupBy(takenElsewhere, (s) => s.routines?.name ?? 'another routine')]
             .map(([name, entries]) => `${entries.map((s) => WEEKDAY_SHORT[s.day_of_week].slice(0, 2)).join(', ')}: ${name}`)
             .join(' · ')}{' '}
@@ -710,29 +709,29 @@ function Routines({
 
   return (
     <>
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-6">
       {!loaded ? (
         <div aria-busy="true" className="flex flex-col gap-3">
           <span className="sr-only">Loading</span>
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
+          <Skeleton className="h-18" />
+          <Skeleton className="h-18" />
         </div>
       ) : reordering ? (
-        <>
+        <div className="flex flex-col gap-3">
           <h2 className="px-1 text-caption text-chalk-dim">Reorder your routines</h2>
           <ReorderRoutinesList
             routines={ownRoutines.filter((r) => !isPending(r.id))}
             onMove={moveRoutine}
             onDone={() => setReordering(false)}
           />
-        </>
+        </div>
       ) : (
         <>
           {ownRoutines.length === 0 && (
             <p className="px-1 text-[15px] text-chalk-dim">No routines yet. Name one below to start planning your week.</p>
           )}
           {sections.map((section) => (
-            <section key={section.userId} className="flex flex-col gap-1">
+            <section key={section.userId} className="flex flex-col gap-2">
               <div className="flex min-h-9 items-center justify-between gap-2 px-1">
                 <h2 className="text-caption text-chalk-dim">
                   {section.userId === userId ? 'Your routines' : `${section.name}’s routines`}
@@ -761,7 +760,7 @@ function Routines({
                   const isToday = days.includes(new Date().getDay())
 
                   return (
-                    <div key={routine.id} className="py-2 pr-1">
+                    <div key={routine.id} className="py-3.5 pr-1">
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -772,9 +771,9 @@ function Routines({
                           <ChevronRightIcon
                             className={`h-4 w-4 shrink-0 text-chalk-dim transition-transform ${collapsed ? '' : 'rotate-90'}`}
                           />
-                          <span className="flex min-w-0 flex-col">
+                          <span className="flex min-w-0 flex-col gap-0.5">
                             <span className="truncate text-[17px] font-semibold text-chalk">{routine.name}</span>
-                            <span className="truncate text-caption text-chalk-dim">
+                            <span className="text-caption text-chalk-dim">
                               {[
                                 days.length > 0 && dayLabel(days),
                                 `${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'}`,
@@ -807,9 +806,9 @@ function Routines({
                       </div>
 
                       {!collapsed && (
-                        <div className="mt-2 mr-3 mb-2 rounded-field bg-surface-2 p-3">
+                        <div className="mt-5 mr-3 mb-2">
                           <section className="flex flex-col gap-2">
-                            <h3 className="px-1 text-caption font-medium text-chalk-dim">Exercises</h3>
+                            <h3 className="text-caption font-medium text-chalk-dim">Exercises</h3>
                             {isOwn ? (
                               <>
                                 <ReorderableExerciseList
@@ -833,7 +832,7 @@ function Routines({
                                     <button
                                       type="button"
                                       onClick={() => toggleAddExerciseOpen(routine.id)}
-                                      className="flex h-11 items-center gap-1.5 self-start px-1 text-[15px] font-semibold text-blue-400 active:text-blue-300"
+                                      className="flex h-11 items-center gap-1.5 self-start text-[15px] font-semibold text-blue-400 active:text-blue-300"
                                     >
                                       <PlusIcon className="h-4 w-4" aria-hidden="true" />
                                       Add exercise
@@ -842,14 +841,14 @@ function Routines({
                                 )}
                               </>
                             ) : routine.routine_exercises.length === 0 ? (
-                              <p className="px-1 text-[15px] text-chalk-dim">No exercises yet.</p>
+                              <p className="text-[15px] text-chalk-dim">No exercises yet.</p>
                             ) : (
                               groupByMuscle(routine.routine_exercises, (re) => re.exercises).map((group) => (
                                 <div key={group.key}>
                                   <GroupHeader>{group.label}</GroupHeader>
                                   <div className="flex flex-wrap gap-1.5">
                                     {group.items.map((re) => (
-                                      <span key={re.id} className="rounded-full bg-surface px-3 py-1.5 text-[13px] text-chalk">
+                                      <span key={re.id} className="rounded-full bg-surface-2 px-3 py-1.5 text-[13px] text-chalk">
                                         {re.exercises.name}
                                       </span>
                                     ))}
@@ -860,8 +859,8 @@ function Routines({
                           </section>
 
                           {isOwn && (
-                            <section className="mt-4 flex flex-col gap-2">
-                              <h3 className="px-1 text-caption font-medium text-chalk-dim">Schedule</h3>
+                            <section className="mt-6 flex flex-col gap-3">
+                              <h3 className="text-caption font-medium text-chalk-dim">Schedule</h3>
                               <DayToggles
                                 routine={routine}
                                 schedule={plannedSchedule}
