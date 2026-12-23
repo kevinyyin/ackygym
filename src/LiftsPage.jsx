@@ -230,7 +230,10 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
   function leaderboardFor(exerciseId) {
     return rows
       .map((profile) => ({ profile, entry: bestSets.get(`${exerciseId}:${profile.id}`) }))
-      .sort((a, b) => (b.entry?.weight ?? -Infinity) - (a.entry?.weight ?? -Infinity))
+      .sort(
+        (a, b) =>
+          (b.entry?.weight ?? -1) - (a.entry?.weight ?? -1) || (b.entry?.reps ?? 0) - (a.entry?.reps ?? 0)
+      )
   }
 
   // The whole card opens the exercise: nothing inside it is separately

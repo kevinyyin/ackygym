@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCachedState } from './pageCache'
+import { useLoadRetry } from './useLoadRetry'
 import { fetchLastSet } from './lastSet'
 import { groupByMuscle } from './exerciseGrouping'
 import { BarbellIcon, SlidersIcon } from './icons'
@@ -9,19 +10,31 @@ import Button from './Button'
 import { isValidSet } from './validation'
 import { toDisplayWeight, typedWeightToKg, convertWeightInput } from './weightUnits'
 
-function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, onLogSet, onError }) {
+function WorkoutForm({
+  exercises,
+  emptyMessage,
+  onRetryExercises,
+  routines,
+  userId,
+  weightUnit,
+  lastExerciseId,
+  onLogSet,
+  onError,
+}) {
   // Cached so a tab switch mid-workout doesn't reset the picked routine and exercise.
   const [routineId, setRoutineId] = useCachedState('workoutForm:routineId', '')
   const [exerciseId, setExerciseId] = useCachedState('workoutForm:exerciseId', '')
   // Cached with the exercise it was filled in for, so a tab switch keeps
-  // numbers you've typed. lastKg is the stored weight the field started from.
+  // numbers you've typed. lastKg is the stored weight the field started from:
+  // undefined until it has loaded, null when there is no earlier set.
   const [draft, setDraft] = useCachedState('workoutForm:draft', {
     exerciseId: null,
     weight: '',
     reps: '',
-    lastKg: null,
+    lastKg: undefined,
     unit: weightUnit,
   })
+  const { version, fail } = useLoadRetry()
   const { weight, reps } = draft
   const [showCalculator, setShowCalculator] = useState(false)
   // Re-converts an in-progress weight value if the global unit is flipped in
@@ -57,13 +70,19 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
     availableExercises[0]?.id ||
     ''
 
+  // The numbers belong to one exercise, so picking another empties them at once
+  // instead of leaving them up (and loggable) until its last set has loaded.
+  if (selectedExerciseId && draft.exerciseId !== Number(selectedExerciseId)) {
+    setDraft({ exerciseId: Number(selectedExerciseId), weight: '', reps: '', lastKg: undefined, unit: draft.unit })
+  }
+
   function handleRoutineChange(value) {
     setRoutineId(value)
     setExerciseId('')
   }
 
   useEffect(() => {
-    if (!selectedExerciseId || draft.exerciseId === Number(selectedExerciseId)) return
+    if (!selectedExerciseId || draft.lastKg !== undefined) return
 
     let cancelled = false
 
@@ -73,15 +92,20 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
 
-      setDraft(({ unit }) => ({
-        exerciseId: Number(selectedExerciseId),
-        weight: data ? String(toDisplayWeight(data.weight, unit)) : '',
-        reps: data ? String(data.reps) : '',
-        lastKg: data?.weight ?? null,
-        unit,
+      setDraft((current) => ({
+        ...current,
+        // Numbers typed while this loaded stay.
+        ...(data &&
+          !current.weight &&
+          !current.reps && {
+            weight: String(toDisplayWeight(data.weight, current.unit)),
+            reps: String(data.reps),
+          }),
+        lastKg: current.lastKg ?? data?.weight ?? null,
       }))
     }
 
@@ -92,7 +116,7 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
     // draft is read but deliberately excluded: this effect should only run when
     // the selected exercise changes, not on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedExerciseId, userId, onError, setDraft])
+  }, [selectedExerciseId, userId, version, onError, fail, setDraft])
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -101,11 +125,14 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
     lastSubmitRef.current = e.timeStamp
 
     const exercise = exercises.find((ex) => ex.id === Number(selectedExerciseId))
+    const weightKg = typedWeightToKg(weight, weightUnit, draft.lastKg)
+    // The field now shows this set, so a unit flip before the next one must convert from it.
+    setDraft((current) => ({ ...current, lastKg: weightKg }))
     // Values stay put: the next set is usually the same weight and reps.
     onLogSet({
       exerciseId: Number(selectedExerciseId),
       exerciseName: exercise?.name ?? '',
-      weight: typedWeightToKg(weight, weightUnit, draft.lastKg),
+      weight: weightKg,
       reps: Number(reps),
     })
   }
@@ -127,7 +154,7 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
           value={selectedExerciseId}
           onChange={setExerciseId}
           placeholder="Search exercises"
-          emptyMessage={selectedRoutine ? 'No exercises in this routine' : 'No exercises yet'}
+          emptyMessage={selectedRoutine && exercises.length > 0 ? 'No exercises in this routine' : emptyMessage}
           inputClassName={`${pickerClasses} ${routines.length > 0 ? 'pr-12' : ''}`}
         />
         {/* The native picker, invisible over the icon. */}
@@ -152,6 +179,15 @@ function WorkoutForm({ exercises, routines, userId, weightUnit, lastExerciseId, 
           </span>
         )}
       </div>
+      {onRetryExercises && (
+        <button
+          type="button"
+          onClick={onRetryExercises}
+          className="-my-1 h-11 self-center rounded-full px-4 text-[15px] font-semibold text-blue-400 active:text-blue-300"
+        >
+          Try again
+        </button>
+      )}
       {selectedRoutine && (
         <p className="-mt-1 px-1 text-caption text-chalk-dim">Showing {selectedRoutine.name} exercises only</p>
       )}

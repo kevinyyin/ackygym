@@ -93,8 +93,18 @@ export function useRestTimer() {
 
   function selectDuration(seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0) return
+    const change = seconds - duration
     setDuration(seconds)
-    setStatus('idle')
+    // A rest under way keeps the time already rested; only its length changes.
+    if (status === 'running') {
+      const newEndTime = endTime + change * 1000
+      setEndTime(newEndTime)
+      setStartRemaining(secondsUntil(newEndTime))
+    } else if (status === 'paused' && startRemaining + change > 0) {
+      setStartRemaining(startRemaining + change)
+    } else {
+      setStatus('idle')
+    }
   }
 
   function run(seconds) {

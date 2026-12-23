@@ -121,14 +121,21 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
     lastLogAtRef.current = e.timeStamp
 
     const row = focused
+    const weight = typedWeightToKg(row.weight, weightUnit, row.last?.weight)
+    const reps = Number(row.reps)
     setFocusedId(row.exerciseId)
     const { error, isPr } = await onLogSet({
       exerciseId: row.exerciseId,
       exerciseName: row.name,
-      weight: typedWeightToKg(row.weight, weightUnit, row.last?.weight),
-      reps: Number(row.reps),
+      weight,
+      reps,
     })
     if (error) return
+    // The field still shows this set, so a unit flip before the next one must convert from it.
+    setDraft((current) => ({
+      ...current,
+      rows: current.rows?.map((r) => (r.exerciseId === row.exerciseId ? { ...r, last: { weight, reps } } : r)),
+    }))
     setPrExerciseIds((current) => {
       const next = new Set(current)
       if (isPr) next.add(row.exerciseId)

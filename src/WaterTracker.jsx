@@ -7,6 +7,8 @@ import WaterBottle from './WaterBottle'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
 import { formatBottles } from './waterUnits'
 import { useCachedState } from './pageCache'
+import { useLoadRetry } from './useLoadRetry'
+import LoadError from './LoadError'
 
 const QUICK_ADD_ML = [250, 500, 750]
 // String ids are optimistic entries still saving (see handleAdd).
@@ -22,7 +24,11 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
   // Date-scoped and fixed per mount, like Home's today's sets.
   const [today] = useState(getTodayDateString)
   const [logs, setLogs] = useCachedState(`water:logs:${today}`, [])
+  // Until the first load lands, an empty list says nothing about what was drunk.
+  const [loaded, setLoaded] = useCachedState(`water:loaded:${today}`, false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
+  const loadFailed = failed && !loaded
   // Temp ids this mount is still saving; a cached temp entry from an earlier
   // mount can't be swapped for its real row any more, so a refetch drops it.
   const savingIdsRef = useRef(new Set())
@@ -39,13 +45,15 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setLogs((current) => [...data, ...current.filter((log) => savingIdsRef.current.has(log.id))])
+      setLoaded(true)
     }
 
     fetchLogs()
-  }, [refreshKey, today, onError, setLogs])
+  }, [refreshKey, version, today, onError, fail, setLogs, setLoaded])
 
   // Every write updates the bottle first and saves after; a failed save
   // reports the error and refetches, which puts the real total back.
@@ -136,13 +144,23 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
+        onClick={loadFailed ? retry : () => setOpen(true)}
+        aria-haspopup={loadFailed ? undefined : 'dialog'}
         className="flex flex-col justify-center gap-0.5 rounded-card bg-surface p-4 text-left active:bg-surface-2"
       >
         <span className="text-base font-medium text-chalk">Water</span>
         <span className="text-caption text-chalk-dim tabular-nums">
-          {ownProgress >= 1 ? 'Goal reached' : totalLabel}
+          {loadFailed ? (
+            <>
+              Couldn’t load. <span className="text-blue-400">Try again</span>
+            </>
+          ) : !loaded ? (
+            'Loading…'
+          ) : ownProgress >= 1 ? (
+            'Goal reached'
+          ) : (
+            totalLabel
+          )}
         </span>
         <span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-surface-2">
           <span className="block h-full rounded-full bg-blue-500 transition-[width]" style={{ width: `${ownProgress * 100}%` }} />
@@ -150,7 +168,8 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Water">
-        <div>
+        {loadFailed && <LoadError what="today’s water" onRetry={retry} />}
+        <div hidden={loadFailed}>
           <div className="flex items-center gap-4">
             <WaterBottle progress={ownProgress} className="h-32 w-20 shrink-0" />
             <div className="min-w-0">

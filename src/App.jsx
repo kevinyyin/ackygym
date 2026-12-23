@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Routes, Route, NavLink, Link, Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { supabase } from './supabaseClient'
+import { supabase, hasStoredLogin } from './supabaseClient'
 import { cacheDelete, clearPageCache } from './pageCache'
 import Auth from './Auth'
+import OfflineStart from './OfflineStart'
 import Home from './Home'
 import SettingsModal from './SettingsModal'
 import TabSection from './TabSection'
@@ -85,6 +86,7 @@ function SettingsButton({ profile, ...settingsProps }) {
 function App() {
   const [session, setSession] = useState(null)
   const [sessionChecked, setSessionChecked] = useState(false)
+  const [loginKept, setLoginKept] = useState(false)
   const [profiles, setProfiles] = useState([])
   const [schedule, setSchedule] = useState([])
   const [scheduleLoaded, setScheduleLoaded] = useState(false)
@@ -178,9 +180,13 @@ function App() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
+        // No session also means a saved login that couldn't be renewed offline:
+        // still the same person, so their workout must survive it.
+        const kept = !session && hasStoredLogin()
+        setLoginKept(kept)
         // A different user signing in on this device must never see the
         // previous user's cached page data.
-        if (!session) {
+        if (!session && !kept) {
           clearPageCache()
           // Nothing opened or started by the previous user may greet the next
           // one. The rest timer's countdown itself isn't reset here: this
@@ -276,7 +282,7 @@ function App() {
   }
 
   if (!session) {
-    return <Auth />
+    return loginKept ? <OfflineStart /> : <Auth />
   }
 
   const pageTitle = PAGE_TITLES[tabKey] ?? 'Ackygym'

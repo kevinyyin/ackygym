@@ -49,7 +49,8 @@ function ExercisePicker({
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [open, selectedName])
 
-  const normalized = search.trim().toLowerCase()
+  // The field opens holding the current pick; that isn't a search, so list everything.
+  const normalized = search === selectedName ? '' : search.trim().toLowerCase()
   const filtered = normalized
     ? exercises.filter((ex) => ex.name.toLowerCase().includes(normalized))
     : exercises

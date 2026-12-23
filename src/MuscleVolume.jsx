@@ -39,7 +39,7 @@ function aggregateVolume(sets) {
   return sortMuscleGroups([...byMuscle.values()])
 }
 
-function MuscleVolume({ userId, onError }) {
+function MuscleVolume({ userId, setsVersion, onError }) {
   const [rangeDays, setRangeDays] = usePersistedState('gym-tracker:muscle-volume-range-days', 7, (days) =>
     RANGE_OPTIONS.some((o) => o.days === days)
   )
@@ -74,7 +74,7 @@ function MuscleVolume({ userId, onError }) {
     return () => {
       cancelled = true
     }
-  }, [userId, rangeDays, version, onError, fail])
+  }, [userId, rangeDays, setsVersion, version, onError, fail])
 
   // From the sets, not the workouts table: a day whose sets were all deleted still has a workout row.
   const workoutCount = new Set(sets?.map((set) => set.workouts.date)).size

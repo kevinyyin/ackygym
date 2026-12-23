@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { getTodayDateString } from './dateUtils'
 import { useCachedState } from './pageCache'
+import { useLoadRetry } from './useLoadRetry'
 
 // One row per user per day in creatine_logs means "took it today".
 function CreatineTracker({ session, onError }) {
   // Date-scoped and fixed per mount, like Home's today's sets.
   const [today] = useState(getTodayDateString)
   const [takenUserIds, setTakenUserIds] = useCachedState(`creatine:taken:${today}`, new Set())
+  // Until the first load lands, an empty list doesn't mean it wasn't taken.
+  const [loaded, setLoaded] = useCachedState(`creatine:loaded:${today}`, false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const { failed, version, fail, retry } = useLoadRetry()
   // A second tap while the first save is in flight is ignored, so an insert
   // and a delete can never land out of order.
   const savingRef = useRef(false)
@@ -22,13 +26,15 @@ function CreatineTracker({ session, onError }) {
 
       if (error) {
         onError(error.message)
+        fail()
         return
       }
       setTakenUserIds(new Set(data.map((log) => log.user_id)))
+      setLoaded(true)
     }
 
     fetchLogs()
-  }, [refreshKey, today, onError, setTakenUserIds])
+  }, [refreshKey, version, today, onError, fail, setTakenUserIds, setLoaded])
 
   const taken = takenUserIds.has(session.user.id)
 
@@ -53,6 +59,29 @@ function CreatineTracker({ session, onError }) {
       onError(error.message)
       setRefreshKey((k) => k + 1)
     }
+  }
+
+  if (!loaded) {
+    return (
+      <button
+        type="button"
+        onClick={retry}
+        disabled={!failed}
+        className="flex flex-col justify-center gap-0.5 rounded-card bg-surface p-4 text-left active:bg-surface-2"
+      >
+        <span className="text-base font-medium text-chalk">Creatine</span>
+        <span className="text-caption text-chalk-dim">
+          {failed ? (
+            <>
+              Couldn’t load. <span className="text-blue-400">Try again</span>
+            </>
+          ) : (
+            'Loading…'
+          )}
+        </span>
+        <span aria-hidden="true" className="mt-2 h-1 w-full rounded-full bg-surface-2" />
+      </button>
+    )
   }
 
   // Laid out like the Water tile beside it on Today; the whole tile is the checkbox.

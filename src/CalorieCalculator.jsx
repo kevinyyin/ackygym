@@ -5,6 +5,7 @@ import { toDisplayWeight, toStorageWeightKg, convertWeightInput } from './weight
 import {
   calculateCalorieTargets,
   ACTIVITY_LEVELS,
+  MIN_LOSE_KCAL,
   cmToIn,
   inToCm,
   getProfileStorageKey,
@@ -190,6 +191,11 @@ function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
                   {result.target} kcal/day
                 </span>
               </div>
+              {result.heldAtMinimum && (
+                <p className="text-caption text-chalk-dim">
+                  Held at {MIN_LOSE_KCAL}. Going lower needs a doctor’s advice.
+                </p>
+              )}
               <p className="mt-1 text-caption text-chalk-dim">
                 BMR is what you'd burn at rest; maintenance adds your activity level on top; the
                 target adjusts that for your goal.

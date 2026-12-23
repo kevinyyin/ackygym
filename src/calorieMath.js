@@ -7,6 +7,8 @@ export const ACTIVITY_LEVELS = [
 ]
 
 export const GOAL_ADJUSTMENT_KCAL = 500
+// The lowest target shown for losing weight; less than this needs a doctor.
+export const MIN_LOSE_KCAL = 1200
 
 export function cmToIn(cm) {
   return cm / 2.54
@@ -40,10 +42,13 @@ export function calculateCalorieTargets({ weightKg, heightCm, age, sex, activity
   const activity = ACTIVITY_LEVELS.find((a) => a.value === activityLevel) ?? ACTIVITY_LEVELS[0]
   const maintenance = bmr * activity.multiplier
   const delta = goal === 'lose' ? -GOAL_ADJUSTMENT_KCAL : goal === 'gain' ? GOAL_ADJUSTMENT_KCAL : 0
+  const target = Math.round(maintenance + delta)
+  const heldAtMinimum = goal === 'lose' && target < MIN_LOSE_KCAL
 
   return {
     bmr: Math.round(bmr),
     maintenance: Math.round(maintenance),
-    target: Math.round(maintenance + delta),
+    target: heldAtMinimum ? MIN_LOSE_KCAL : target,
+    heldAtMinimum,
   }
 }
