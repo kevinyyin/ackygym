@@ -27,7 +27,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
     async function fetchSets() {
       const { data, error } = await supabase
         .from('sets')
-        .select('id, weight, reps, is_pr, workouts!inner(date)')
+        .select('id, weight, reps, note, is_pr, workouts!inner(date)')
         .eq('user_id', userId)
         .eq('exercise_id', exerciseId)
 
@@ -227,11 +227,14 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
 
                 return (
                   <li key={set.id} className="flex min-h-12 items-center justify-between gap-2 py-0.5 pr-1 pl-4">
-                    <span className="flex items-center gap-1.5 text-[15px] tabular-nums text-chalk">
-                      {formatSet(set, weightUnit)}
-                      {set.is_pr && (
-                        <TrophyIcon className="h-4 w-4 shrink-0 text-amber" role="img" aria-label="New PR" />
-                      )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-[15px] tabular-nums text-chalk">
+                        {formatSet(set, weightUnit)}
+                        {set.is_pr && (
+                          <TrophyIcon className="h-4 w-4 shrink-0 text-amber" role="img" aria-label="New PR" />
+                        )}
+                      </span>
+                      {set.note && <span className="block text-caption break-words text-chalk-dim">{set.note}</span>}
                     </span>
                     <span className="flex shrink-0 items-center">
                       <button

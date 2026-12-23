@@ -44,7 +44,7 @@ function Home({
   onActiveRoutineChange,
   onSetLogged,
 }) {
-  const [exercises, setExercises] = useCachedState('home:exercises', [])
+  const [exercises, setExercises] = useCachedState('home:exercises', null)
   // Date-scoped so a remount after midnight doesn't paint yesterday's sets
   // as today's. Fixed per mount: a changing key would carry this mount's
   // state over into the new key's cache slot.
@@ -347,7 +347,10 @@ function Home({
           </div>
           <div className="mt-3">
             <WorkoutForm
-              exercises={exercises}
+              exercises={exercises ?? []}
+              emptyMessage={exercises ? 'No exercises yet' : failed ? 'Couldn’t load exercises' : 'Loading exercises…'}
+              // When Today failed too, the message at the top has its own Try again.
+              onRetryExercises={!exercises && failed && !loadFailed ? retry : undefined}
               routines={routines}
               userId={session.user.id}
               weightUnit={weightUnit}

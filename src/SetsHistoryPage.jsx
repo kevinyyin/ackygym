@@ -18,7 +18,7 @@ import LoadError from './LoadError'
 // this lets a search span both dimensions at once, always bounded by a date
 // range so it never scans the whole `sets` table.
 function SetsHistoryPage({ userId, weightUnit, onError }) {
-  const [exercises, setExercises] = useState([])
+  const [exercises, setExercises] = useState(null)
   const [exerciseFilter, setExerciseFilter] = useState('')
   const [startDate, setStartDate] = useState(() => getDateDaysAgoString(30))
   const [endDate, setEndDate] = useState(() => getTodayDateString())
@@ -50,7 +50,7 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
       const { data, error } = await fetchAll(() => {
         const query = supabase
           .from('sets')
-          .select('id, weight, reps, exercise_id, is_pr, exercises(name), workouts!inner(date)')
+          .select('id, weight, reps, note, exercise_id, is_pr, exercises(name), workouts!inner(date)')
           .eq('user_id', userId)
           .gte('workouts.date', startDate)
           .lte('workouts.date', endDate)
@@ -88,13 +88,24 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
           <div className="flex items-center gap-1">
             <div className="min-w-0 flex-1">
               <ExercisePicker
-                exercises={exercises}
+                exercises={exercises ?? []}
                 value={exerciseFilter}
                 onChange={setExerciseFilter}
                 placeholder="All exercises"
+                emptyMessage={exercises ? 'No exercises yet' : failed ? 'Couldn’t load exercises' : 'Loading exercises…'}
                 inputClassName={inputClasses}
               />
             </div>
+            {/* When the sets failed too, the message below has its own Try again. */}
+            {!exercises && failed && results && (
+              <button
+                type="button"
+                onClick={retry}
+                className="h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-blue-400 active:text-blue-300"
+              >
+                Try again
+              </button>
+            )}
             {exerciseFilter && (
               <button
                 type="button"
@@ -158,7 +169,10 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
               <ul className="divide-y divide-line">
                 {group.sets.map((set) => (
                   <li key={set.id} className="flex min-h-12 items-center justify-between gap-2 px-4 py-2">
-                    <span className="min-w-0 flex-1 truncate text-[15px] text-chalk">{set.exercises.name}</span>
+                    <span className="min-w-0 flex-1 text-[15px] text-chalk">
+                      <span className="block truncate">{set.exercises.name}</span>
+                      {set.note && <span className="block text-caption break-words text-chalk-dim">{set.note}</span>}
+                    </span>
                     <span className="flex shrink-0 items-center gap-1.5 text-[15px] tabular-nums text-chalk-dim">
                       {formatSet(set, weightUnit)}
                       {set.is_pr && (

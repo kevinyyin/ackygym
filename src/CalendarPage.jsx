@@ -499,7 +499,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
         })}
       </div>
 
-      <MuscleVolume userId={userId} onError={onError} />
+      <MuscleVolume userId={userId} setsVersion={setsVersion} onError={onError} />
     </div>
 
     <WorkoutDayModal

@@ -107,13 +107,14 @@ function SettingsModal({
 
   // Reminders belong to this device, so they'd keep coming after sign-out.
   // Best effort: a failure or a stalled service worker mustn't block signing out.
+  // This device only: the default scope signs out your other devices too.
   async function handleSignOut() {
     onError('')
     await Promise.race([
       disablePushReminders().catch(() => {}),
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ])
-    const { error } = await supabase.auth.signOut()
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) onError(error.message)
   }
 
@@ -167,7 +168,7 @@ function SettingsModal({
           ]}
           onChange={(value) => onRestDurationChange(Number(value))}
         />
-        <CreatineReminderToggle userId={userId} onError={onError} />
+        <CreatineReminderToggle userId={userId} cardVisible={visibility.creatine} onError={onError} />
       </Group>
 
       <Group title="Water">
@@ -259,7 +260,7 @@ function SelectRow({ label, value, options, onChange }) {
 }
 
 // Per-device: each phone subscribes separately, so the switch reflects this browser.
-function CreatineReminderToggle({ userId, onError }) {
+function CreatineReminderToggle({ userId, cardVisible, onError }) {
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(true)
 
@@ -268,6 +269,15 @@ function CreatineReminderToggle({ userId, onError }) {
       .then((subscription) => setEnabled(Boolean(subscription)))
       .finally(() => setBusy(false))
   }, [])
+
+  // With the card hidden there's nowhere to log creatine, so nothing would stop the reminders.
+  useEffect(() => {
+    if (cardVisible || !enabled) return
+    disablePushReminders().then(
+      () => setEnabled(false),
+      (error) => onError(error.message)
+    )
+  }, [cardVisible, enabled, onError])
 
   async function handleChange() {
     onError('')
@@ -293,8 +303,11 @@ function CreatineReminderToggle({ userId, onError }) {
   }
 
   return (
-    <Row label="Creatine reminders" hint="From 10am, hourly until logged">
-      <Switch checked={enabled} disabled={busy} onChange={handleChange} />
+    <Row
+      label="Creatine reminders"
+      hint={cardVisible ? 'From 10am, hourly until logged' : 'Turn on the Creatine card first'}
+    >
+      <Switch checked={enabled} disabled={busy || (!cardVisible && !enabled)} onChange={handleChange} />
     </Row>
   )
 }

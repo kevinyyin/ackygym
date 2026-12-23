@@ -31,7 +31,7 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
       setSets(null)
       const { data, error } = await supabase
         .from('sets')
-        .select('id, weight, reps, exercise_id, exercises(name), workouts!inner(date)')
+        .select('id, weight, reps, note, exercise_id, exercises(name), workouts!inner(date)')
         .eq('user_id', userId)
         .eq('workouts.date', date)
         .order('id')
@@ -103,6 +103,13 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
                     .map((s) => formatSet(s, weightUnit))
                     .join(', ')}
                 </p>
+                {group.sets
+                  .filter((s) => s.note)
+                  .map((s) => (
+                    <p key={s.id} className="mt-1 text-caption break-words text-chalk-dim">
+                      {formatSet(s, weightUnit)}: {s.note}
+                    </p>
+                  ))}
               </li>
             ))}
           </ul>
