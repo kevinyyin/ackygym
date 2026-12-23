@@ -15,7 +15,8 @@ import { LEGACY_REDIRECTS } from './legacyRoutes'
 import { displayName } from './displayName'
 import { DEFAULT_CARD_VISIBILITY } from './cardVisibility'
 import { usePersistedState } from './usePersistedState'
-import { getTodayDateString } from './dateUtils'
+import { msUntilMidnight, toDateString } from './dateUtils'
+import { clearUnsavedSets } from './unsavedSets'
 import { useRestTimer } from './useRestTimer'
 import Sheet from './Sheet'
 import TimerPanel from './TimerPanel'
@@ -56,6 +57,9 @@ const BODY_SEGMENTS = [
   { key: 'weight', label: 'Weight', to: '/body', end: true },
   { key: 'photos', label: 'Photos', to: '/body/photos' },
 ]
+
+// A started routine outlives midnight, but one never ended doesn't greet you at the next workout.
+const ROUTINE_MS = 12 * 60 * 60 * 1000
 
 const DEFAULT_WATER_SETTINGS = { mode: 'volume', bottleSizeMl: 750, goalMl: 2000 }
 
@@ -102,23 +106,24 @@ function App() {
   // Lifted out of Home so a started routine survives switching tabs — Home
   // unmounts on route change, which would otherwise wipe this like any other
   // component-local state.
-  // Persisted because iOS kills the home-screen app between sets; dated so a
-  // routine never ended yesterday doesn't greet you today.
+  // Persisted because iOS kills the home-screen app between sets.
   const [activeSession, setActiveSession] = usePersistedState('gym-tracker:active-routine', {
-    date: '',
+    startedAt: 0,
     routine: null,
   })
-  const activeRoutine = activeSession.date === getTodayDateString() ? activeSession.routine : null
+  // iOS resumes the app without a reload, so a page opened yesterday would keep
+  // logging water and creatine to yesterday. `today` keys Home, which fixes its
+  // date per mount.
+  const [now, setNow] = useState(Date.now)
+  const today = toDateString(new Date(now))
+  const activeRoutine = now - activeSession.startedAt < ROUTINE_MS ? activeSession.routine : null
   const setActiveRoutine = useCallback(
     (routine) => {
       cacheDelete(ACTIVE_ROUTINE_DRAFT)
-      setActiveSession({ date: getTodayDateString(), routine })
+      setActiveSession({ startedAt: Date.now(), routine })
     },
     [setActiveSession]
   )
-  // iOS resumes the app without a reload, so a page opened yesterday would keep
-  // logging water and creatine to yesterday. Keys Home, which fixes its date per mount.
-  const [today, setToday] = useState(getTodayDateString)
   const location = useLocation()
   // Kept mounted here (not inside the timer sheet) so a running rest timer
   // survives tab switches.
@@ -148,10 +153,14 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const sync = () => setToday(getTodayDateString())
+    const sync = () => setNow(Date.now())
+    const id = setTimeout(sync, msUntilMidnight(now))
     document.addEventListener('visibilitychange', sync)
-    return () => document.removeEventListener('visibilitychange', sync)
-  }, [])
+    return () => {
+      clearTimeout(id)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [now])
 
   // Stable identity matters: every page lists onError in its fetch effect's
   // deps, so a fresh function per render made every App re-render (the rest
@@ -188,12 +197,13 @@ function App() {
         // previous user's cached page data.
         if (!session && !kept) {
           clearPageCache()
+          clearUnsavedSets()
           // Nothing opened or started by the previous user may greet the next
           // one. The rest timer's countdown itself isn't reset here: this
           // effect subscribes once, so it would only hold the first render's
           // restTimer — the sheet closing is what matters.
           setTimerOpen(false)
-          setActiveSession({ date: '', routine: null })
+          setActiveSession({ startedAt: 0, routine: null })
         }
         setSession(session)
         setSessionChecked(true)
@@ -278,7 +288,7 @@ function App() {
   }, [error])
 
   if (!sessionChecked) {
-    return <div className="min-h-svh bg-ink" />
+    return <OfflineStart connecting />
   }
 
   if (!session) {
@@ -376,6 +386,7 @@ function App() {
                           waterSettings={waterSettings}
                           weightUnit={weightUnit}
                           activeRoutine={activeRoutine}
+                          activeRoutineDate={toDateString(new Date(activeSession.startedAt))}
                           onActiveRoutineChange={setActiveRoutine}
                           onSetLogged={handleSetLogged}
                         />

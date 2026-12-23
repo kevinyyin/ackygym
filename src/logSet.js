@@ -2,16 +2,26 @@ import { supabase } from './supabaseClient'
 import { getTodayDateString } from './dateUtils'
 import { prTracker } from './pr'
 import { fetchAll } from './fetchAll'
+import { findSaved } from './savedMatch'
+import { withTimeLimit } from './timeLimit'
 
 // Calls run one at a time: the UI no longer waits on a save before allowing
 // the next tap, and overlapping calls would each create today's workout or
 // judge a PR against history missing the other's set.
 let queue = Promise.resolve()
 
-// sets: [{ exerciseId, weight, reps }], logged to today's workout in order.
-// Resolves { error, logged: [{ id, isPr }] } in the same order.
-export function logSets(userId, sets) {
-  const result = queue.then(() => insertSets(userId, sets))
+// Ids of rows known to be a set this app logged, so none is mistaken for another.
+const claimed = new Set()
+// Retried sets whose stopped first save could still land: { sets, afterId, left, until }.
+let watched = []
+const WATCH_MS = 5 * 60_000
+
+// sets: [{ exerciseId, weight, reps }], logged in order to the workout of `date`.
+// Resolves { error, logged: [{ id, isPr }], unsure } in the same order. `unsure`
+// means they may have been saved all the same: pass it back in when retrying,
+// and sets that turn out to be there aren't logged twice.
+export function logSets(userId, sets, { date = getTodayDateString(), unsure } = {}) {
+  const result = queue.then(() => insertSets(userId, sets, date, unsure?.date === date ? unsure : undefined))
   queue = result.catch(() => {})
   return result
 }
@@ -21,13 +31,47 @@ export function setsSettled() {
   return queue
 }
 
-export async function logSet({ userId, exerciseId, weight, reps }) {
-  const { error, logged } = await logSets(userId, [{ exerciseId, weight, reps }])
-  return { error, isPr: logged?.[0].isPr, id: logged?.[0].id }
+// Whether sets with an `unsure` save are among these freshly read rows after all.
+export function claimSaved(sets, unsure, rows) {
+  const found = findSaved(sets, unsure.afterId, rows, claimed)
+  if (!found) return null
+  found.forEach((row) => claimed.add(row.id))
+  watchForCopies(sets, unsure.afterId, unsure.sent - 1)
+  return found
 }
 
-async function insertSets(userId, sets) {
-  const today = getTodayDateString()
+function watchForCopies(sets, afterId, left) {
+  if (left > 0) watched.push({ sets, afterId, left, until: Date.now() + WATCH_MS })
+}
+
+// A stopped save can still land after its retry went through. Deletes such a
+// second copy found among freshly read rows; resolves the ids that are gone.
+// shortcut: nothing in the database ties a retry to its first try, so a copy landing after the app closes stays; a unique client id column on sets would end this.
+export async function removeLateCopies(userId, rows) {
+  watched = watched.filter((watch) => watch.left > 0 && Date.now() < watch.until)
+  const late = []
+  for (const watch of watched) {
+    for (let i = 0; i < watch.left; i++) {
+      const found = findSaved(watch.sets, watch.afterId, rows, claimed)
+      if (!found) break
+      found.forEach((row) => claimed.add(row.id))
+      late.push({ watch, ids: found.map((row) => row.id) })
+    }
+  }
+  if (late.length === 0) return []
+
+  const ids = late.flatMap((copy) => copy.ids)
+  const { error } = await supabase.from('sets').delete().in('id', ids).eq('user_id', userId)
+  if (error) {
+    // Still there: leave them to be found again next time.
+    ids.forEach((id) => claimed.delete(id))
+    return []
+  }
+  late.forEach(({ watch }) => (watch.left -= 1))
+  return ids
+}
+
+async function insertSets(userId, sets, date, unsure) {
   const exerciseIds = [...new Set(sets.map((set) => set.exerciseId))]
 
   // Independent lookups, run together: each sequential round trip was a
@@ -36,25 +80,35 @@ async function insertSets(userId, sets) {
     { data: existingWorkout, error: workoutSelectError },
     { data: priorSets, error: priorSetsError },
   ] = await Promise.all([
-    supabase.from('workouts').select('id').eq('user_id', userId).eq('date', today).maybeSingle(),
-    fetchAll(() =>
-      supabase.from('sets').select('exercise_id, weight, reps').eq('user_id', userId).in('exercise_id', exerciseIds)
+    withTimeLimit((signal) =>
+      supabase.from('workouts').select('id').eq('user_id', userId).eq('date', date).abortSignal(signal).maybeSingle()
+    ),
+    withTimeLimit((signal) =>
+      fetchAll(() =>
+        supabase
+          .from('sets')
+          .select('id, exercise_id, weight, reps, is_pr')
+          .eq('user_id', userId)
+          .in('exercise_id', exerciseIds)
+          .abortSignal(signal)
+      )
     ),
   ])
 
-  if (workoutSelectError) return { error: workoutSelectError }
-  if (priorSetsError) return { error: priorSetsError }
+  if (workoutSelectError) return { error: workoutSelectError, unsure }
+  if (priorSetsError) return { error: priorSetsError, unsure }
+
+  const alreadySaved = unsure && claimSaved(sets, unsure, priorSets)
+  if (alreadySaved) return { error: null, logged: alreadySaved.map((row) => ({ id: row.id, isPr: row.is_pr })) }
 
   let workoutId = existingWorkout?.id
 
   if (!workoutId) {
-    const { data: newWorkout, error: workoutInsertError } = await supabase
-      .from('workouts')
-      .insert({ user_id: userId, date: today })
-      .select('id')
-      .single()
+    const { data: newWorkout, error: workoutInsertError } = await withTimeLimit((signal) =>
+      supabase.from('workouts').insert({ user_id: userId, date }).select('id').abortSignal(signal).single()
+    )
 
-    if (workoutInsertError) return { error: workoutInsertError }
+    if (workoutInsertError) return { error: workoutInsertError, unsure }
     workoutId = newWorkout.id
   }
 
@@ -77,9 +131,16 @@ async function insertSets(userId, sets) {
   }))
 
   // RETURNING comes back in insert order.
-  const { data: inserted, error: setInsertError } = await supabase.from('sets').insert(rows).select('id')
-  if (setInsertError) return { error: setInsertError }
+  const { data: inserted, error: setInsertError } = await withTimeLimit((signal) =>
+    supabase.from('sets').insert(rows).select('id').abortSignal(signal)
+  )
+  // fetchAll returns rows by id, so the last one is the newest.
+  const afterId = unsure?.afterId ?? priorSets.at(-1)?.id ?? 0
+  const sent = unsure?.sent ?? 0
+  if (setInsertError) return { error: setInsertError, unsure: { date, afterId, sent: sent + 1 } }
 
+  inserted.forEach((row) => claimed.add(row.id))
+  watchForCopies(sets, afterId, sent)
   return { error: null, logged: inserted.map((row, i) => ({ id: row.id, isPr: rows[i].is_pr })) }
 }
 

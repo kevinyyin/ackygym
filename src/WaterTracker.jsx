@@ -8,6 +8,7 @@ import ConfirmDeleteButton from './ConfirmDeleteButton'
 import { formatBottles } from './waterUnits'
 import { useCachedState } from './pageCache'
 import { useLoadRetry } from './useLoadRetry'
+import { useReopenCount } from './useReopenCount'
 import LoadError from './LoadError'
 
 const QUICK_ADD_ML = [250, 500, 750]
@@ -32,11 +33,15 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
   // Temp ids this mount is still saving; a cached temp entry from an earlier
   // mount can't be swapped for its real row any more, so a refetch drops it.
   const savingIdsRef = useRef(new Set())
+  // Goes up with every write, so a fetch that overlapped one is known to be out of date.
+  const writesRef = useRef(0)
+  const reopenCount = useReopenCount()
   const [customValue, setCustomValue] = useState('')
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     async function fetchLogs() {
+      const writes = writesRef.current
       const { data, error } = await supabase
         .from('water_logs')
         .select('id, user_id, amount_ml, created_at')
@@ -48,18 +53,24 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
         fail()
         return
       }
+      if (writesRef.current !== writes) {
+        setRefreshKey((k) => k + 1)
+        return
+      }
       setLogs((current) => [...data, ...current.filter((log) => savingIdsRef.current.has(log.id))])
       setLoaded(true)
     }
 
     fetchLogs()
-  }, [refreshKey, version, today, onError, fail, setLogs, setLoaded])
+  }, [refreshKey, version, reopenCount, today, onError, fail, setLogs, setLoaded])
 
   // Every write updates the bottle first and saves after; a failed save
   // reports the error and refetches, which puts the real total back.
   async function write(query) {
     onError('')
+    writesRef.current += 1
     const { error } = await query
+    writesRef.current += 1
     if (error) {
       onError(error.message)
       setRefreshKey((k) => k + 1)
@@ -80,6 +91,7 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
       .select('id, user_id, amount_ml, created_at')
       .single()
     savingIdsRef.current.delete(tempId)
+    writesRef.current += 1
     setLogs((current) =>
       error ? current.filter((log) => log.id !== tempId) : current.map((log) => (log.id === tempId ? data : log))
     )
@@ -174,13 +186,13 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
             <WaterBottle progress={ownProgress} className="h-32 w-20 shrink-0" />
             <div className="min-w-0">
               <p className="text-display tabular-nums text-chalk">
-                {isBottles ? formatBottles(ownTotalMl, bottleSizeMl) : ownTotalMl}
+                {!loaded ? '–' : isBottles ? formatBottles(ownTotalMl, bottleSizeMl) : ownTotalMl}
                 <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">
                   / {isBottles ? `${formatBottles(goalMl, bottleSizeMl)} bottles` : `${goalMl} ml`}
                 </span>
               </p>
               <p className="mt-1 text-caption text-chalk-dim">
-                {ownProgress >= 1 ? 'Goal reached' : `${Math.round(ownProgress * 100)}% of today’s goal`}
+                {!loaded ? 'Loading…' : ownProgress >= 1 ? 'Goal reached' : `${Math.round(ownProgress * 100)}% of today’s goal`}
               </p>
             </div>
           </div>

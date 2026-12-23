@@ -38,7 +38,9 @@ export async function enablePushReminders(userId) {
 export async function disablePushReminders() {
   const subscription = await getPushSubscription()
   if (!subscription) return
+  // The device first: that alone stops the reminders, even with the server out
+  // of reach. The reminder job deletes a row left behind when its push bounces.
+  const stopped = await subscription.unsubscribe().catch(() => false)
   const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint)
-  if (error) throw error
-  await subscription.unsubscribe()
+  if (error && !stopped) throw error
 }

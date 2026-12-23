@@ -21,7 +21,7 @@ function formatRepRange(min, max) {
 
 // One exercise in focus with the rest of the routine listed under it: mid-
 // workout this card is the page, so it carries what's next and where you are.
-function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onLogSet }) {
+function ActiveRoutine({ routine, userId, weightUnit, ownSets, onExit, onLogSet }) {
   // Cached so a tab switch keeps numbers you've typed and the exercise you
   // were on. App clears it whenever a routine starts or ends.
   const [draft, setDraft] = useCachedState(ACTIVE_ROUTINE_DRAFT, { rows: null, focusedId: null, unit: weightUnit })
@@ -90,11 +90,11 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routine, userId, version, fail, setDraft])
 
-  const doneCount = (exerciseId) => todaysOwnSets.filter((s) => s.exercise_id === exerciseId).length
+  const doneCount = (exerciseId) => ownSets.filter((s) => s.exercise_id === exerciseId).length
 
   // Focus follows the tapped exercise, else the one just logged (more sets of
-  // it are likely), else the first one not started today.
-  const lastLoggedId = todaysOwnSets.at(-1)?.exercise_id
+  // it are likely), else the first one not started yet.
+  const lastLoggedId = ownSets.at(-1)?.exercise_id
   const focused =
     rows &&
     (rows.find((r) => r.exerciseId === focusedId) ??
@@ -123,7 +123,12 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
     const row = focused
     const weight = typedWeightToKg(row.weight, weightUnit, row.last?.weight)
     const reps = Number(row.reps)
-    setFocusedId(row.exerciseId)
+    // The field now shows this set, so a unit flip before the next one must convert from it.
+    setDraft((current) => ({
+      ...current,
+      focusedId: row.exerciseId,
+      rows: current.rows.map((r) => (r.exerciseId === row.exerciseId ? { ...r, last: { weight, reps } } : r)),
+    }))
     const { error, isPr } = await onLogSet({
       exerciseId: row.exerciseId,
       exerciseName: row.name,
@@ -131,11 +136,6 @@ function ActiveRoutine({ routine, userId, weightUnit, todaysOwnSets, onExit, onL
       reps,
     })
     if (error) return
-    // The field still shows this set, so a unit flip before the next one must convert from it.
-    setDraft((current) => ({
-      ...current,
-      rows: current.rows?.map((r) => (r.exerciseId === row.exerciseId ? { ...r, last: { weight, reps } } : r)),
-    }))
     setPrExerciseIds((current) => {
       const next = new Set(current)
       if (isPr) next.add(row.exerciseId)

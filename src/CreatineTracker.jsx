@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient'
 import { getTodayDateString } from './dateUtils'
 import { useCachedState } from './pageCache'
 import { useLoadRetry } from './useLoadRetry'
+import { useReopenCount } from './useReopenCount'
 
 // One row per user per day in creatine_logs means "took it today".
 function CreatineTracker({ session, onError }) {
@@ -16,9 +17,13 @@ function CreatineTracker({ session, onError }) {
   // A second tap while the first save is in flight is ignored, so an insert
   // and a delete can never land out of order.
   const savingRef = useRef(false)
+  // Goes up with every tap, so a fetch that overlapped one is known to be out of date.
+  const tapsRef = useRef(0)
+  const reopenCount = useReopenCount()
 
   useEffect(() => {
     async function fetchLogs() {
+      const taps = tapsRef.current
       const { data, error } = await supabase
         .from('creatine_logs')
         .select('user_id')
@@ -29,12 +34,13 @@ function CreatineTracker({ session, onError }) {
         fail()
         return
       }
+      if (tapsRef.current !== taps) return
       setTakenUserIds(new Set(data.map((log) => log.user_id)))
       setLoaded(true)
     }
 
     fetchLogs()
-  }, [refreshKey, version, today, onError, fail, setTakenUserIds, setLoaded])
+  }, [refreshKey, version, reopenCount, today, onError, fail, setTakenUserIds, setLoaded])
 
   const taken = takenUserIds.has(session.user.id)
 
@@ -42,6 +48,7 @@ function CreatineTracker({ session, onError }) {
   async function handleToggle() {
     if (savingRef.current) return
     savingRef.current = true
+    tapsRef.current += 1
     onError('')
     const userId = session.user.id
     setTakenUserIds((current) => {
@@ -55,7 +62,8 @@ function CreatineTracker({ session, onError }) {
       : await supabase.from('creatine_logs').insert({ user_id: userId, date: today })
     savingRef.current = false
 
-    if (error) {
+    // 23505: already logged, on another device. That is what the tap asked for.
+    if (error && error.code !== '23505') {
       onError(error.message)
       setRefreshKey((k) => k + 1)
     }

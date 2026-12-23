@@ -22,6 +22,8 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
   // the confirm button (both landing before React re-renders) can't both
   // slip past the guard — see the same note in WorkoutForm.jsx.
   const repeatingRef = useRef(false)
+  // A failed repeat may have been saved all the same; trying that day again checks first.
+  const failedRepeatRef = useRef({})
 
   useEffect(() => {
     if (!date) return
@@ -61,10 +63,12 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
     setRepeating(true)
     onError('')
 
-    const { error } = await logSets(
+    const { error, unsure } = await logSets(
       userId,
-      sets.map((set) => ({ exerciseId: set.exercise_id, weight: set.weight, reps: set.reps }))
+      sets.map((set) => ({ exerciseId: set.exercise_id, weight: set.weight, reps: set.reps })),
+      { unsure: failedRepeatRef.current[date] }
     )
+    failedRepeatRef.current = { [date]: unsure }
     if (error) {
       onError(error.message)
       repeatingRef.current = false

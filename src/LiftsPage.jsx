@@ -88,8 +88,48 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
     loadExercises()
   }, [exercisesVersion, version, onError, fail, setExercises, setExercisesLoaded])
 
-  // Resolves to whether the sheet can leave rename mode.
-  async function handleRenameExercise(exercise, name) {
+  // Resolves to whether the sheet can leave edit mode.
+  async function handleEditExercise(exercise, name, muscles) {
+    if (!(await renameExercise(exercise, name)) || !(await saveMuscles(exercise, muscles))) {
+      // Part of it may have been saved.
+      setExercisesVersion((v) => v + 1)
+      return false
+    }
+    const { data, error } = await fetchExercises()
+    if (error) {
+      onError(error.message)
+      return true
+    }
+    setExercises(data)
+    // Functional, so a sheet closed mid-save stays closed.
+    setSelectedExercise((current) => data.find((e) => e.id === current?.id) ?? current)
+    return true
+  }
+
+  // muscles: { [muscle name]: role }. The database allows adding and removing
+  // these rows but not changing one, so a changed role is both. Everything that
+  // differs is removed first, which makes Save safe to repeat after a failure.
+  async function saveMuscles(exercise, muscles) {
+    const before = Object.fromEntries(exercise.exercise_muscles.map((m) => [m.muscle, m.role]))
+    const changed = Object.keys({ ...before, ...muscles }).filter((muscle) => before[muscle] !== muscles[muscle])
+    if (changed.length === 0) return true
+
+    onError('')
+    const { error: deleteError } = await supabase
+      .from('exercise_muscles')
+      .delete()
+      .eq('exercise_id', exercise.id)
+      .in('muscle', changed)
+    const rows = changed
+      .filter((muscle) => muscles[muscle])
+      .map((muscle) => ({ exercise_id: exercise.id, muscle, role: muscles[muscle] }))
+    const { error } =
+      deleteError || rows.length === 0 ? { error: deleteError } : await supabase.from('exercise_muscles').insert(rows)
+    if (error) onError(error.message)
+    return !error
+  }
+
+  async function renameExercise(exercise, name) {
     const trimmed = name.trim()
     if (trimmed === exercise.name) return true
     const normalized = normalizeExerciseName(trimmed)
@@ -110,9 +150,6 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
       onError(error?.message ?? 'Couldn’t rename that exercise — nothing was saved.')
       return false
     }
-    // Functional, so a sheet closed mid-save stays closed.
-    setSelectedExercise((current) => (current?.id === exercise.id ? { ...current, name: trimmed } : current))
-    setExercisesVersion((v) => v + 1)
     return true
   }
 
@@ -376,7 +413,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
         onClose={() => setSelectedExercise(null)}
         onError={onError}
         onChanged={() => setSetsVersion((v) => v + 1)}
-        onRename={handleRenameExercise}
+        onEdit={handleEditExercise}
         onDelete={setExerciseToDelete}
       />
 

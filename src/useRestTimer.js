@@ -53,10 +53,11 @@ export function useRestTimer() {
   // While running, the countdown is stored as an end time and ticked only by
   // useRemaining() in the pill/panel. Ticking `remaining` here re-rendered App
   // — and with it every page on screen — every second of every rest.
-  const [endTime, setEndTime] = useState(null)
+  // Persisted because iOS kills the home-screen app mid-rest; 0 when not running.
+  const [endTime, setEndTime] = usePersistedState('gym-tracker:rest-end', 0, (t) => Number.isFinite(t) && t > Date.now())
   // Seconds left when last paused, or when the current run started.
-  const [startRemaining, setStartRemaining] = useState(duration)
-  const [status, setStatus] = useState('idle')
+  const [startRemaining, setStartRemaining] = useState(() => (endTime ? secondsUntil(endTime) : duration))
+  const [status, setStatus] = useState(endTime ? 'running' : 'idle')
   const audioCtxRef = useRef(null)
 
   // AudioContext playback started outside a user gesture is silently
@@ -77,6 +78,7 @@ export function useRestTimer() {
     function finishIfDue() {
       if (done || Date.now() < endTime) return
       done = true
+      setEndTime(0)
       setStatus('finished')
       playAlert(audioCtxRef.current)
     }
@@ -89,7 +91,12 @@ export function useRestTimer() {
       clearTimeout(timeoutId)
       document.removeEventListener('visibilitychange', finishIfDue)
     }
-  }, [status, endTime])
+  }, [status, endTime, setEndTime])
+
+  function stop(nextStatus) {
+    setEndTime(0)
+    setStatus(nextStatus)
+  }
 
   function selectDuration(seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0) return
@@ -103,7 +110,7 @@ export function useRestTimer() {
     } else if (status === 'paused' && startRemaining + change > 0) {
       setStartRemaining(startRemaining + change)
     } else {
-      setStatus('idle')
+      stop('idle')
     }
   }
 
@@ -121,11 +128,11 @@ export function useRestTimer() {
   function pause() {
     if (status !== 'running') return
     setStartRemaining(Math.max(0, Math.round((endTime - Date.now()) / 1000)))
-    setStatus('paused')
+    stop('paused')
   }
 
   function reset() {
-    setStatus('idle')
+    stop('idle')
   }
 
   // For auto-rest after logging a set: always a fresh full countdown, even

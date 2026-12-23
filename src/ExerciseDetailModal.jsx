@@ -2,71 +2,83 @@ import { useState } from 'react'
 import Sheet from './Sheet'
 import Button from './Button'
 import MuscleTags from './MuscleTags'
+import MusclePicker from './MusclePicker'
 import MuscleBodyMap from './MuscleBodyMap'
 import ExerciseProgression from './ExerciseProgression'
 
-// Keyed by exercise id, so an open rename never carries over to the next exercise.
-function ExerciseHeader({ exercise, onRename }) {
-  const [draft, setDraft] = useState(null)
+// Keyed by exercise id, so an open edit never carries over to the next exercise.
+function ExerciseHeader({ exercise, onEdit, onError }) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState('')
+  const [muscles, setMuscles] = useState({})
   const [saving, setSaving] = useState(false)
+
+  function startEditing() {
+    setName(exercise.name)
+    setMuscles(Object.fromEntries(exercise.exercise_muscles.map((m) => [m.muscle, m.role])))
+    setEditing(true)
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
     setSaving(true)
-    const saved = await onRename(exercise, draft)
+    const saved = await onEdit(exercise, name, muscles)
     setSaving(false)
-    if (saved) setDraft(null)
+    if (saved) setEditing(false)
   }
 
-  if (draft === null) {
+  if (!editing) {
     return (
       <div className="flex items-start gap-3">
         <MuscleTags muscles={exercise.exercise_muscles} />
         <button
           type="button"
-          onClick={() => setDraft(exercise.name)}
+          onClick={startEditing}
           className="-my-2 ml-auto h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-blue-400 active:text-blue-300"
         >
-          Rename
+          Edit
         </button>
       </div>
     )
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2">
-      <input
-        type="text"
-        autoFocus
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        aria-label="Exercise name"
-        className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
-      />
-      <button
-        type="submit"
-        disabled={saving || !draft.trim()}
-        className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
-      >
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      <button
-        type="button"
-        onClick={() => setDraft(null)}
-        className="h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-chalk-dim active:text-chalk"
-      >
-        Cancel
-      </button>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="Exercise name"
+          className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={saving || !name.trim()}
+          className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className="h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-chalk-dim active:text-chalk"
+        >
+          Cancel
+        </button>
+      </div>
+      <MusclePicker selected={muscles} onChange={setMuscles} onError={onError} />
     </form>
   )
 }
 
-function ExerciseDetailModal({ exercise, userId, weightUnit, onClose, onError, onChanged, onRename, onDelete }) {
+function ExerciseDetailModal({ exercise, userId, weightUnit, onClose, onError, onChanged, onEdit, onDelete }) {
   return (
     <Sheet open={!!exercise} onClose={onClose} title={exercise?.name} size="large">
       {exercise && (
         <>
-          <ExerciseHeader key={exercise.id} exercise={exercise} onRename={onRename} />
+          <ExerciseHeader key={exercise.id} exercise={exercise} onEdit={onEdit} onError={onError} />
 
           <section className="mt-6">
             <h3 className="text-headline">Progression</h3>

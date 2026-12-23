@@ -9,6 +9,10 @@ export function getTodayDateString() {
   return toDateString(new Date())
 }
 
+export function msUntilMidnight(now) {
+  return new Date(now).setHours(24, 0, 0, 0) - now
+}
+
 export function getDateDaysAgoString(daysAgo) {
   const date = new Date()
   date.setDate(date.getDate() - daysAgo)

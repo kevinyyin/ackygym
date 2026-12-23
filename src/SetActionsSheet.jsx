@@ -52,9 +52,13 @@ function SetActions({ set, weightUnit, onRepeat, onEdit, onSaveNote, onDelete })
     <>
       {view === 'menu' && (
         <div className="divide-y divide-line overflow-hidden rounded-field bg-surface-2 pl-4">
-          <Action icon={RepeatIcon} onClick={onRepeat}>Log it again</Action>
-          <Action icon={PencilIcon} onClick={() => setView('edit')}>Edit weight and reps</Action>
-          <Action icon={NoteIcon} onClick={() => setView('note')}>{set.note ? 'Edit note' : 'Add a note'}</Action>
+          {!set.failed && (
+            <>
+              <Action icon={RepeatIcon} onClick={onRepeat}>Log it again</Action>
+              <Action icon={PencilIcon} onClick={() => setView('edit')}>Edit weight and reps</Action>
+              <Action icon={NoteIcon} onClick={() => setView('note')}>{set.note ? 'Edit note' : 'Add a note'}</Action>
+            </>
+          )}
           <Action icon={TrashIcon} danger onClick={onDelete}>Delete set</Action>
         </div>
       )}

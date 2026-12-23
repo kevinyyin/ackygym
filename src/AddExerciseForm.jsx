@@ -1,29 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { normalizeExerciseName } from './normalizeExerciseName'
-import { sortMuscleGroups } from './muscleGroupOrder'
+import MusclePicker from './MusclePicker'
 
 function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
   const [name, setName] = useState('')
-  const [muscleGroups, setMuscleGroups] = useState([])
   const [selected, setSelected] = useState({})
   const [catalog, setCatalog] = useState(null)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
-
-  useEffect(() => {
-    async function fetchMuscleGroups() {
-      const { data, error } = await supabase.from('muscle_groups').select('name, label')
-      if (error) {
-        onError(error.message)
-        return
-      }
-      setMuscleGroups(sortMuscleGroups(data))
-    }
-
-    fetchMuscleGroups()
-  }, [onError])
 
   async function ensureCatalogLoaded() {
     if (catalog !== null) return catalog
@@ -85,24 +71,12 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
           .slice(0, 8)
       : []
 
+  const musclesOf = (item) => Object.fromEntries(item.exercise_catalog_muscles.map((m) => [m.muscle, m.role]))
+
   function selectSuggestion(item) {
     setName(item.name)
-    setSelected(Object.fromEntries(item.exercise_catalog_muscles.map((m) => [m.muscle, m.role])))
+    setSelected(musclesOf(item))
     setDropdownOpen(false)
-  }
-
-  function cycleMuscle(muscleName) {
-    setSelected((current) => {
-      const next = { ...current }
-      if (next[muscleName] === 'primary') {
-        next[muscleName] = 'secondary'
-      } else if (next[muscleName] === 'secondary') {
-        delete next[muscleName]
-      } else {
-        next[muscleName] = 'primary'
-      }
-      return next
-    })
   }
 
   async function handleSubmit(e) {
@@ -125,6 +99,12 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
     onError('')
     setSubmitting(true)
 
+    // A name typed out in full counts as picking its suggestion.
+    const cataloged =
+      Object.keys(selected).length === 0 &&
+      (await ensureCatalogLoaded()).find((item) => normalizeExerciseName(item.name) === normalizedName)
+    const muscles = cataloged ? musclesOf(cataloged) : selected
+
     const { data: inserted, error } = await supabase
       .from('exercises')
       .insert({ name: trimmedName })
@@ -138,7 +118,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
       return
     }
 
-    const muscleRows = Object.entries(selected).map(([muscle, role]) => ({
+    const muscleRows = Object.entries(muscles).map(([muscle, role]) => ({
       exercise_id: inserted.id,
       muscle,
       role,
@@ -211,35 +191,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
         </button>
       </div>
 
-      {muscleGroups.length > 0 && showMuscleGroups && (
-        <div className="flex flex-col gap-2">
-          <p className="px-1 text-caption text-chalk-dim">
-            Muscles worked. Tap once for primary, again for secondary, again to clear.
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {muscleGroups.map((muscle) => {
-              const role = selected[muscle.name]
-              return (
-                <button
-                  key={muscle.name}
-                  type="button"
-                  onClick={() => cycleMuscle(muscle.name)}
-                  aria-label={`${muscle.label}: ${role ?? 'not worked'}`}
-                  className={`h-11 rounded-full border px-4 text-[15px] font-medium transition-colors ${
-                    role === 'primary'
-                      ? 'border-blue-500 bg-blue-500 text-onblue'
-                      : role === 'secondary'
-                        ? 'border-blue-500/50 bg-blue-500/15 text-blue-400'
-                        : 'border-transparent bg-surface-2 text-chalk-dim'
-                  }`}
-                >
-                  {muscle.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      {showMuscleGroups && <MusclePicker selected={selected} onChange={setSelected} onError={onError} />}
     </form>
   )
 }

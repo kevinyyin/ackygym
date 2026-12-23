@@ -79,20 +79,32 @@ function isForeground(key) {
   return getStore(key).mountedCount > 0
 }
 
+function commitPending(key) {
+  const store = getStore(key)
+  if (!store.pending) return
+  clearTimeout(store.timeoutId)
+  const staged = store.pending
+  store.pending = null
+  runCommit(key, staged)
+}
+
+// Once the app is hidden the phone may close it before the timer fires, and
+// the "deleted" item would be back next time. So leaving the app ends the Undo.
+function commitAll() {
+  stores.forEach((_store, key) => commitPending(key))
+}
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && commitAll())
+window.addEventListener('pagehide', commitAll)
+
 function stageDeleteFor(key, { ids, message, commit }) {
   const store = getStore(key)
   if (store.pending) {
     // A second delete staged before the first's grace period elapsed —
     // commit the earlier one immediately rather than losing track of it.
-    clearTimeout(store.timeoutId)
-    runCommit(key, store.pending)
+    commitPending(key)
   }
 
-  store.timeoutId = setTimeout(() => {
-    const staged = store.pending
-    store.pending = null
-    runCommit(key, staged)
-  }, DELAY_MS)
+  store.timeoutId = setTimeout(() => commitPending(key), DELAY_MS)
 
   store.pending = { ids: new Set(ids), message, commit }
   notify(key)
@@ -110,7 +122,7 @@ function undoFor(key) {
 // ConfirmModal/ConfirmDeleteButton) — this is an additional safety net for
 // "I meant to confirm but regret it a few seconds later," not a replacement
 // for that confirmation step. Nothing is actually removed from Supabase (or
-// Storage) until DELAY_MS elapses with no Undo tap; `commit` is the caller's
+// Storage) until DELAY_MS elapses with no Undo tap (or the app is hidden); `commit` is the caller's
 // real delete logic, so a failure there still surfaces via the caller's own
 // onError, just after the delay rather than immediately.
 //

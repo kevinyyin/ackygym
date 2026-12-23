@@ -76,6 +76,14 @@ function MuscleVolume({ userId, setsVersion, onError }) {
     }
   }, [userId, rangeDays, setsVersion, version, onError, fail])
 
+  // The old range's numbers must not stand under the new range's name while it loads, or if it can't.
+  function changeRange(days) {
+    if (days === rangeDays) return
+    setSets(null)
+    setRangeDays(days)
+    retry()
+  }
+
   // From the sets, not the workouts table: a day whose sets were all deleted still has a workout row.
   const workoutCount = new Set(sets?.map((set) => set.workouts.date)).size
   const volume = sets === null ? [] : aggregateVolume(sets)
@@ -96,7 +104,7 @@ function MuscleVolume({ userId, setsVersion, onError }) {
           <SegmentedControl
             segments={RANGE_SEGMENTS}
             value={rangeDays}
-            onChange={setRangeDays}
+            onChange={changeRange}
             layoutId="seg-volume-range"
           />
         </div>

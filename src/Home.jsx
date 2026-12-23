@@ -9,7 +9,8 @@ import CreatineTracker from './CreatineTracker'
 import { groupByUser, groupSetsByExercise } from './groupByUser'
 import { WEEKDAY_NAME } from './weekdays'
 import { getTodayDateString } from './dateUtils'
-import { logSet, recomputeIsPr, setsSettled } from './logSet'
+import { recomputeIsPr, removeLateCopies, setsSettled } from './logSet'
+import { dropSaved, dropUnsaved, saveSet, useUnsavedSets } from './unsavedSets'
 import { formatSet } from './weightUnits'
 import { ChevronRightIcon, TrophyIcon, RepeatIcon, PlusIcon } from './icons'
 import SetActionsSheet from './SetActionsSheet'
@@ -22,11 +23,12 @@ import { useSelection, toggled } from './useSelection'
 import SelectControls from './SelectControls'
 import { fetchExercises, fetchRoutines } from './library'
 import { useLoadRetry } from './useLoadRetry'
+import { useReopenCount } from './useReopenCount'
 import LoadError from './LoadError'
 
 const TODAYS_SETS_COLLAPSED_COUNT = 8
-// String ids are optimistic rows still saving (see handleLogSet).
-const isSaving = (set) => typeof set.id === 'string'
+// String ids are rows not confirmed by the server yet (see unsavedSets.js).
+const isUnsaved = (set) => typeof set.id === 'string'
 
 function Home({
   session,
@@ -41,6 +43,7 @@ function Home({
   waterSettings,
   weightUnit,
   activeRoutine,
+  activeRoutineDate,
   onActiveRoutineChange,
   onSetLogged,
 }) {
@@ -62,11 +65,22 @@ function Home({
   const { selectMode, selectedIds: selectedSetIds } = selection
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const { isPending, message, stageDelete, undo } = useDeferredDelete('home-sets')
-  // Temp ids this mount is still saving. A temp row restored from the page
-  // cache belongs to an earlier mount that can no longer swap in its real id,
-  // so a refetch drops it (the saved set comes back in the data instead).
-  const savingIdsRef = useRef(new Set())
+  const unsavedSets = useUnsavedSets()
+  // Goes up with every write, so a fetch that overlapped one is known to be out of date.
+  const writesRef = useRef(0)
+  const mountedRef = useRef(false)
   const { failed, version, fail, retry } = useLoadRetry()
+  const reopenCount = useReopenCount()
+  // A routine carried past midnight still counts the sets from before it.
+  const setsFrom = activeRoutine && activeRoutineDate < today ? activeRoutineDate : today
+  const userId = session.user.id
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     async function loadExercises() {
@@ -100,13 +114,16 @@ function Home({
   useEffect(() => {
     async function fetchTodaysSets() {
       // So sets saved by an earlier mount are in the response, not lost between it and the cache.
-      await setsSettled()
+      const settled = setsSettled()
+      await settled
+      const writes = writesRef.current
       const { data, error } = await supabase
         .from('sets')
         .select(
           'id, weight, reps, note, is_pr, user_id, exercise_id, exercises (name), workouts!inner (date)'
         )
-        .eq('workouts.date', getTodayDateString())
+        .gte('workouts.date', setsFrom)
+        .lte('workouts.date', today)
         .order('id')
 
       if (error) {
@@ -114,19 +131,29 @@ function Home({
         fail()
         return
       }
-      // Keep rows still saving: a refetch that lands mid-save mustn't drop them.
-      setTodaysSets((current) => [...data, ...current.filter((s) => savingIdsRef.current.has(s.id))])
+      // A set queued since then can be in `data` before its own save has answered,
+      // and would pass for a copy of another set below.
+      if (setsSettled() !== settled || writesRef.current !== writes) {
+        setRefreshKey((key) => key + 1)
+        return
+      }
+      const ownRows = data.filter((s) => s.user_id === userId)
+      if (dropSaved(ownRows)) onError('') // It said "Set not saved".
+      const lateIds = await removeLateCopies(userId, ownRows)
+      setTodaysSets(data.filter((s) => !lateIds.includes(s.id)))
       setTodaysSetsLoaded(true)
     }
 
     fetchTodaysSets()
-  }, [refreshKey, version, onError, fail, setTodaysSets, setTodaysSetsLoaded])
+  }, [refreshKey, version, reopenCount, setsFrom, today, userId, onError, fail, setTodaysSets, setTodaysSetsLoaded])
 
-  const visibleTodaysSets = todaysSets.filter((s) => !isPending(s.id))
+  // Unsaved sets show whatever their date: one from before midnight still needs its Try again.
+  const allSets = [...todaysSets.filter((s) => !isPending(s.id)), ...unsavedSets]
+  const visibleTodaysSets = allSets.filter((s) => s.workouts.date === today || isUnsaved(s))
   const groupedSets = groupByUser(visibleTodaysSets, profiles, session.user.id, 'sets')
   const ownTodaysSets = visibleTodaysSets.filter((s) => s.user_id === session.user.id)
   const ownSetIds = visibleTodaysSets
-    .filter((s) => s.user_id === session.user.id && !isSaving(s))
+    .filter((s) => s.user_id === session.user.id && !isUnsaved(s))
     .map((s) => s.id)
 
   const planLoaded = scheduleLoaded && routinesLoaded
@@ -143,37 +170,54 @@ function Home({
   const hasSchedule = schedule.some((s) => s.user_id === session.user.id && s.routine_id)
 
   // Every log path (form, active routine, repeat) shows the set at once as a
-  // dimmed row and starts the rest timer: logSet is two or three round trips,
+  // dimmed row and starts the rest timer: logSets is two or three round trips,
   // and waiting on them left the tap with no visible response. The saved row
   // gets its real id and PR flag, so no refetch is needed afterwards.
-  async function handleLogSet({ exerciseId, exerciseName, weight, reps }) {
-    onError('')
-    const tempId = `saving-${crypto.randomUUID()}`
-    savingIdsRef.current.add(tempId)
-    setTodaysSets((current) => [
-      ...current,
-      {
-        id: tempId,
-        weight,
-        reps,
-        note: null,
-        is_pr: false,
-        user_id: session.user.id,
-        exercise_id: exerciseId,
-        exercises: { name: exerciseName },
-        workouts: { date: today },
-      },
-    ])
+  function handleLogSet({ exerciseId, exerciseName, weight, reps }) {
     onSetLogged()
+    return handleSaveSet({
+      id: `saving-${crypto.randomUUID()}`,
+      weight,
+      reps,
+      note: null,
+      is_pr: false,
+      user_id: userId,
+      exercise_id: exerciseId,
+      exercises: { name: exerciseName },
+      workouts: { date: getTodayDateString() },
+    })
+  }
 
-    const result = await logSet({ userId: session.user.id, exerciseId, weight, reps })
-    savingIdsRef.current.delete(tempId)
-    setTodaysSets((current) =>
-      result.error
-        ? current.filter((s) => s.id !== tempId)
-        : current.map((s) => (s.id === tempId ? { ...s, id: result.id, is_pr: result.isPr } : s))
-    )
-    if (result.error) onError(result.error.message)
+  // The first save, or Try again on a set whose save failed.
+  async function handleSaveSet(row) {
+    onError('')
+    const result = await saveSet(row)
+    if (result.repeated) return result
+    writesRef.current += 1
+    if (result.error) {
+      onError('Set not saved. Tap Try again under Today’s sets.')
+      // It may be saved after all, with only the reply lost: then it just appears.
+      setRefreshKey((key) => key + 1)
+      return result
+    }
+    // Unmounted, the next mount's fetch brings the saved row in instead.
+    if (mountedRef.current) {
+      const { id, isPr } = result
+      if (row.workouts.date >= setsFrom) {
+        setTodaysSets((current) =>
+          current.some((s) => s.id === id)
+            ? current
+            : [...current, { ...row, id, is_pr: isPr, failed: undefined, unsure: undefined }]
+        )
+      }
+      dropUnsaved(row.id)
+    }
+    if (row.unsure) {
+      // The stopped first try can still land now, or once the database is done
+      // with it (it gives up after 8 seconds); each fetch removes such a copy.
+      setRefreshKey((key) => key + 1)
+      setTimeout(() => setRefreshKey((key) => key + 1), 10_000)
+    }
     return result
   }
 
@@ -212,6 +256,10 @@ function Home({
   }
 
   function handleDeleteSet(set) {
+    if (isUnsaved(set)) {
+      dropUnsaved(set.id)
+      return
+    }
     stageSetDelete([set.id], `${set.exercises.name} set deleted`)
   }
 
@@ -255,6 +303,7 @@ function Home({
     if (nextNote === previousNote) return
     setNote(nextNote)
     const { error } = await supabase.from('sets').update({ note: nextNote }).eq('id', setId)
+    writesRef.current += 1
     if (error) {
       setNote(previousNote)
       onError(error.message)
@@ -303,7 +352,7 @@ function Home({
           routine={activeRoutine}
           userId={session.user.id}
           weightUnit={weightUnit}
-          todaysOwnSets={ownTodaysSets}
+          ownSets={allSets.filter((s) => s.user_id === userId)}
           onExit={() => onActiveRoutineChange(null)}
           onLogSet={handleLogSet}
         />
@@ -354,7 +403,7 @@ function Home({
               routines={routines}
               userId={session.user.id}
               weightUnit={weightUnit}
-              lastExerciseId={ownTodaysSets.at(-1)?.exercise_id}
+              lastExerciseId={ownTodaysSets.filter((s) => !s.failed).at(-1)?.exercise_id}
               onLogSet={handleLogSet}
               onError={onError}
             />
@@ -433,6 +482,7 @@ function Home({
                             setSetActions(({ opens }) => ({ open: true, target: { set, number: i + 1 }, opens: opens + 1 }))
                           }
                           onRepeat={() => handleRepeatSet(set)}
+                          onRetry={() => handleSaveSet(set)}
                         />
                       ))}
                     </ul>
@@ -488,9 +538,10 @@ function Home({
 }
 
 // Your own rows open the actions sheet, or toggle in select mode; repeating
-// keeps its own button because it's what you tap between sets.
-function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat }) {
-  const saving = isSaving(set)
+// keeps its own button because it's what you tap between sets. A set that
+// failed to save has Try again there instead, and only Delete in its sheet.
+function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat, onRetry }) {
+  const saving = isUnsaved(set) && !set.failed
   const label = formatSet(set, weightUnit)
   const name = `${set.exercises.name} set ${number}, ${label}`
   const rowClasses = 'flex min-h-12 min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left'
@@ -502,6 +553,7 @@ function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat })
           {label}
           {set.is_pr && <TrophyIcon className="h-4 w-4 shrink-0 text-amber" role="img" aria-label="New PR" />}
         </span>
+        {set.failed && <span className="block text-caption text-danger">Not saved</span>}
         {set.note && <span className="block truncate text-caption text-chalk-dim">{set.note}</span>}
       </span>
     </>
@@ -514,7 +566,7 @@ function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat })
     >
       {!isOwn || saving ? (
         <div className={rowClasses}>{content}</div>
-      ) : selection.selectMode ? (
+      ) : selection.selectMode && !set.failed ? (
         <label className={`${rowClasses} pr-3`}>
           {content}
           <input
@@ -531,19 +583,30 @@ function SetRow({ set, number, weightUnit, isOwn, selection, onOpen, onRepeat })
             type="button"
             onClick={onOpen}
             aria-haspopup="dialog"
-            aria-label={[name, set.is_pr && 'new PR', set.note].filter(Boolean).join(', ')}
+            aria-label={[name, set.failed && 'not saved', set.is_pr && 'new PR', set.note].filter(Boolean).join(', ')}
             className={`${rowClasses} active:opacity-60`}
           >
             {content}
           </button>
-          <button
-            type="button"
-            onClick={onRepeat}
-            aria-label={`Log ${name} again`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-blue-400 active:bg-surface-2"
-          >
-            <RepeatIcon className="h-[18px] w-[18px]" aria-hidden="true" />
-          </button>
+          {set.failed ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              aria-label={`Try again to save ${name}`}
+              className="h-11 shrink-0 rounded-full px-3 text-[15px] font-semibold text-blue-400 active:text-blue-300"
+            >
+              Try again
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRepeat}
+              aria-label={`Log ${name} again`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-blue-400 active:bg-surface-2"
+            >
+              <RepeatIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          )}
         </>
       )}
     </li>
