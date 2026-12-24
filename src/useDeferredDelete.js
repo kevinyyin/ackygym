@@ -18,13 +18,13 @@ const stores = new Map()
 function getStore(key) {
   let store = stores.get(key)
   if (!store) {
-    // `committing` holds ids whose delete request is in flight: they must stay
-    // hidden after leaving `pending`, or the row flashes back until the
-    // request (and the caller's refetch) lands. `hidden` is the union, rebuilt
-    // on every change so useSyncExternalStore sees a new snapshot.
+    // `deleted` holds ids whose delete request is in flight or done. They stay
+    // hidden for good (ids are never reused): a page reopened meanwhile may
+    // have loaded the row before it went. `hidden` is the union, rebuilt on
+    // every change so useSyncExternalStore sees a new snapshot.
     store = {
       pending: null,
-      committing: new Set(),
+      deleted: new Set(),
       hidden: new Set(),
       timeoutId: null,
       mountedCount: 0,
@@ -37,19 +37,22 @@ function getStore(key) {
 
 function notify(key) {
   const store = getStore(key)
-  store.hidden = new Set([...(store.pending?.ids ?? []), ...store.committing])
+  store.hidden = new Set([...(store.pending?.ids ?? []), ...store.deleted])
   store.listeners.forEach((listener) => listener())
 }
 
 async function runCommit(key, { ids, commit }) {
   const store = getStore(key)
-  ids.forEach((id) => store.committing.add(id))
+  ids.forEach((id) => store.deleted.add(id))
   notify(key)
+  let failed = true
   try {
-    await commit(isForeground(key))
+    failed = (await commit(isForeground(key))) === false
   } finally {
-    ids.forEach((id) => store.committing.delete(id))
-    notify(key)
+    if (failed) {
+      ids.forEach((id) => store.deleted.delete(id))
+      notify(key)
+    }
   }
 }
 
@@ -85,13 +88,14 @@ function commitPending(key) {
   clearTimeout(store.timeoutId)
   const staged = store.pending
   store.pending = null
-  runCommit(key, staged)
+  return runCommit(key, staged)
 }
 
 // Once the app is hidden the phone may close it before the timer fires, and
 // the "deleted" item would be back next time. So leaving the app ends the Undo.
-function commitAll() {
-  stores.forEach((_store, key) => commitPending(key))
+// Resolves once they are done.
+export function commitAll() {
+  return Promise.allSettled([...stores.keys()].map(commitPending))
 }
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && commitAll())
 window.addEventListener('pagehide', commitAll)
@@ -124,7 +128,8 @@ function undoFor(key) {
 // for that confirmation step. Nothing is actually removed from Supabase (or
 // Storage) until DELAY_MS elapses with no Undo tap (or the app is hidden); `commit` is the caller's
 // real delete logic, so a failure there still surfaces via the caller's own
-// onError, just after the delay rather than immediately.
+// onError, just after the delay rather than immediately. It must resolve to
+// false when the delete failed, which brings the items back.
 //
 // The pending timer always fires and commits the delete regardless of
 // whether any page for this `key` is currently mounted — navigating away

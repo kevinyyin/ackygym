@@ -9,6 +9,7 @@ import ConfirmDeleteButton from './ConfirmDeleteButton'
 import TrendChart from './TrendChart'
 import Skeleton from './Skeleton'
 import { useLoadRetry } from './useLoadRetry'
+import { fetchAll } from './fetchAll'
 import LoadError from './LoadError'
 import { isValidSet } from './validation'
 import { formatSet, toDisplayWeight, typedWeightToKg } from './weightUnits'
@@ -25,11 +26,13 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
     let cancelled = false
 
     async function fetchSets() {
-      const { data, error } = await supabase
-        .from('sets')
-        .select('id, weight, reps, note, is_pr, workouts!inner(date)')
-        .eq('user_id', userId)
-        .eq('exercise_id', exerciseId)
+      const { data, error } = await fetchAll(() =>
+        supabase
+          .from('sets')
+          .select('id, weight, reps, note, is_pr, workouts!inner(date)')
+          .eq('user_id', userId)
+          .eq('exercise_id', exerciseId)
+      )
 
       if (cancelled) return
       if (error) {
@@ -64,13 +67,14 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
   }
 
   // An edit or delete can move the PR, so both re-derive is_pr before
-  // refreshing. Resolves to whether every step succeeded.
+  // refreshing. Resolves to whether the write itself succeeded.
   async function finishWrite(writeError) {
-    const error = writeError ?? (await recomputeIsPr(userId, exerciseId)).error
-    if (error) {
-      onError(error.message)
+    if (writeError) {
+      onError(writeError.message)
       return false
     }
+    const { error } = await recomputeIsPr(userId, exerciseId)
+    if (error) onError(error.message)
     setRefreshKey((k) => k + 1)
     onChanged?.()
     return true
@@ -90,6 +94,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
   async function handleDelete(setId) {
     onError('')
     const { error } = await supabase.from('sets').delete().eq('id', setId)
+    if (!error) setSets((current) => current.filter((set) => set.id !== setId))
     await finishWrite(error)
   }
 

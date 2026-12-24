@@ -64,15 +64,22 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     fetchLogs()
   }, [refreshKey, version, reopenCount, today, onError, fail, setLogs, setLoaded])
 
-  // Every write updates the bottle first and saves after; a failed save
-  // reports the error and refetches, which puts the real total back.
-  async function write(query) {
+  // Takes `removed` out of the bottle first and saves after; a failed save puts
+  // them back, and refetches in case it landed after all.
+  async function remove(removed, query) {
     onError('')
+    setLogs((current) => current.filter((log) => !removed.includes(log)))
     writesRef.current += 1
     const { error } = await query
     writesRef.current += 1
     if (error) {
       onError(error.message)
+      setLogs((current) => {
+        const ids = new Set(current.map((log) => log.id))
+        return [...current, ...removed.filter((log) => !isSaving(log) && !ids.has(log.id))].sort(
+          (a, b) => new Date(a.created_at) - new Date(b.created_at)
+        )
+      })
       setRefreshKey((k) => k + 1)
     }
   }
@@ -93,9 +100,16 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     savingIdsRef.current.delete(tempId)
     writesRef.current += 1
     setLogs((current) =>
-      error ? current.filter((log) => log.id !== tempId) : current.map((log) => (log.id === tempId ? data : log))
+      error
+        ? current.filter((log) => log.id !== tempId)
+        : // A refetch may have brought the saved row already.
+          current.filter((log) => log.id !== data.id).map((log) => (log.id === tempId ? data : log))
     )
-    if (error) onError(error.message)
+    if (error) {
+      onError(error.message)
+      // It may have been saved all the same.
+      setRefreshKey((k) => k + 1)
+    }
   }
 
   function handleCustomAdd(e) {
@@ -112,13 +126,11 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
   function handleUndo() {
     // An entry still saving has no id to delete yet; the button is disabled meanwhile.
     if (!lastOwnLog || isSaving(lastOwnLog)) return
-    setLogs((current) => current.filter((log) => log.id !== lastOwnLog.id))
-    return write(supabase.from('water_logs').delete().eq('id', lastOwnLog.id))
+    return remove([lastOwnLog], supabase.from('water_logs').delete().eq('id', lastOwnLog.id))
   }
 
   function handleClear() {
-    setLogs((current) => current.filter((log) => log.user_id !== session.user.id))
-    return write(supabase.from('water_logs').delete().eq('user_id', session.user.id).eq('date', today))
+    return remove(ownLogs, supabase.from('water_logs').delete().eq('user_id', session.user.id).eq('date', today))
   }
 
   const profileByUserId = Object.fromEntries(profiles.map((p) => [p.id, p]))

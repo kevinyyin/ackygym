@@ -20,6 +20,7 @@ import { useLoadRetry } from './useLoadRetry'
 import LoadError from './LoadError'
 import { fetchAll } from './fetchAll'
 import { normalizeExerciseName } from './normalizeExerciseName'
+import { searchExercises } from './searchExercises'
 
 // Which muscle_groups.name values count as "lower body" for the purpose of
 // this grouping — everything else (including core) is bucketed as upper body.
@@ -199,7 +200,9 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
                 : error.message
             )
           }
-          return
+          // It may be deleted after all, with only the reply lost.
+          setExercisesVersion((v) => v + 1)
+          return false
         }
         setExercisesVersion((v) => v + 1)
       },
@@ -353,11 +356,8 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
   }
 
   const libraryExercises = exercises.filter((e) => !isPending(e.id))
-  const normalizedSearch = search.trim().toLowerCase()
-  const isSearching = normalizedSearch !== ''
-  const visibleExercises = isSearching
-    ? libraryExercises.filter((e) => e.name.toLowerCase().includes(normalizedSearch))
-    : libraryExercises
+  const isSearching = search.trim() !== ''
+  const { matches: visibleExercises, isClose } = searchExercises(libraryExercises, search)
 
   const upperExercises = visibleExercises.filter((e) => bodyRegionFor(e) === 'Upper body').sort(byLoggedFirst)
   const lowerExercises = visibleExercises.filter((e) => bodyRegionFor(e) === 'Lower body').sort(byLoggedFirst)
@@ -387,6 +387,8 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
             placeholder="Search exercises"
             aria-label="Search exercises"
             autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             className="h-11 w-full min-w-0 rounded-field bg-surface px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
         )}
@@ -400,6 +402,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
           </Card>
         ) : (
           <>
+            {isClose && <p className="px-1 text-caption text-chalk-dim">Closest matches</p>}
             {renderSection('Upper body', upperExercises, expandedUpper, setExpandedUpper, isSearching)}
             {renderSection('Lower body', lowerExercises, expandedLower, setExpandedLower, isSearching)}
           </>

@@ -155,11 +155,13 @@ export function byDateThenId(a, b) {
 // once at insert time above and would otherwise go stale (e.g. deleting the
 // PR set should promote the next-highest one).
 export async function recomputeIsPr(userId, exerciseId) {
-  const { data, error } = await supabase
-    .from('sets')
-    .select('id, weight, reps, is_pr, workouts!inner(date)')
-    .eq('user_id', userId)
-    .eq('exercise_id', exerciseId)
+  const { data, error } = await fetchAll(() =>
+    supabase
+      .from('sets')
+      .select('id, weight, reps, is_pr, workouts!inner(date)')
+      .eq('user_id', userId)
+      .eq('exercise_id', exerciseId)
+  )
 
   if (error) return { error }
 

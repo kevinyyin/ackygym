@@ -12,6 +12,7 @@ import Skeleton from './Skeleton'
 import { useCachedState } from './pageCache'
 import HistoryChartModal from './HistoryChartModal'
 import { useLoadRetry } from './useLoadRetry'
+import { fetchAll } from './fetchAll'
 import LoadError from './LoadError'
 
 const COLLAPSED_COUNT = 3
@@ -48,6 +49,8 @@ function HistoryLogSection({
   const [chartGroup, setChartGroup] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
+  // An add that reported an error may have been saved all the same: { date, value, total }.
+  const unsureAddRef = useRef(null)
   const [logOpen, setLogOpen] = useState(false)
   // The entry is kept after closing so the exit animation still shows it.
   const [editing, setEditing] = useState({ open: false, entry: null })
@@ -57,16 +60,16 @@ function HistoryLogSection({
 
   useEffect(() => {
     async function fetchEntries() {
-      const { data, error } = await supabase
-        .from(tableName)
-        .select(`id, user_id, date, ${valueColumn}`)
-        .order('date', { ascending: false })
+      const { data, error } = await fetchAll(() =>
+        supabase.from(tableName).select(`id, user_id, date, ${valueColumn}`)
+      )
 
       if (error) {
         onError(error.message)
         fail()
         return
       }
+      data.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
       setEntries(data)
       setEntriesLoaded(true)
       onEntriesChange?.(data)
@@ -94,6 +97,7 @@ function HistoryLogSection({
     const today = getTodayDateString()
     let total = value
     let error = null
+    let alreadySaved = false
     if (accumulate) {
       // ponytail: read-then-write, so two adds landing at the same instant
       // could drop one; move to a Postgres increment RPC if that ever bites.
@@ -104,19 +108,25 @@ function HistoryLogSection({
         .eq('date', today)
         .maybeSingle()
       error = readError
-      total += Number(data?.[valueColumn] ?? 0)
+      const stored = Number(data?.[valueColumn] ?? 0)
+      total += stored
+      const unsure = unsureAddRef.current
+      alreadySaved = !error && unsure?.date === today && unsure.value === value && unsure.total === stored
     }
-    if (!error) {
+    if (!error && !alreadySaved) {
       ;({ error } = await supabase
         .from(tableName)
         .upsert({ user_id: userId, date: today, [valueColumn]: total }, { onConflict: 'user_id,date' }))
+      unsureAddRef.current = error ? { date: today, value, total } : null
     }
+    if (alreadySaved) unsureAddRef.current = null
 
     submittingRef.current = false
     setSubmitting(false)
 
     if (error) {
       onError(error.message)
+      setRefreshKey((k) => k + 1)
       return
     }
 

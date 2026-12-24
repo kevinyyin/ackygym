@@ -151,6 +151,7 @@ function WorkoutForm({
       <div className="relative">
         <ExercisePicker
           exercises={availableExercises}
+          library={exercises}
           value={selectedExerciseId}
           onChange={setExerciseId}
           placeholder="Search exercises"

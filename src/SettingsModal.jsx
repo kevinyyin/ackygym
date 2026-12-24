@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Sheet from './Sheet'
-import { supabase } from './supabaseClient'
+import { supabase, hasStoredLogin } from './supabaseClient'
 import {
   pushSupported,
   getPushSubscription,
@@ -11,6 +11,7 @@ import { TOGGLEABLE_CARDS } from './cardVisibility'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
 import Switch from './Switch'
 import { REST_PRESETS } from './useRestTimer'
+import { commitAll } from './useDeferredDelete'
 
 const WATER_MODES = [
   { key: 'volume', label: 'Volume' },
@@ -70,13 +71,13 @@ function SettingsModal({
     }
   }
 
-  // The field shows whatever is typed; only a positive number is saved.
-  function handleWaterNumberChange(key, setInput, value) {
-    setInput(value)
+  // Saves when you leave the field, not per keystroke: clearing "2000" passes
+  // through 2. A cleared or invalid number goes back to the one in use.
+  function saveWaterNumber(key, setInput, value) {
     const numeric = Number(value)
-    if (value !== '' && Number.isFinite(numeric) && numeric > 0) {
-      onWaterSettingsChange({ [key]: numeric })
-    }
+    const valid = Number.isFinite(numeric) && numeric > 0
+    if (valid) onWaterSettingsChange({ [key]: numeric })
+    setInput(String(valid ? numeric : waterSettings[key]))
   }
 
   // Saves when you leave the field, which closing the sheet also does.
@@ -99,23 +100,19 @@ function SettingsModal({
     onProfileSaved()
   }
 
-  // A cleared or invalid number goes back to the one in use.
-  const restoreWaterNumbers = () => {
-    setGoalInput(String(waterSettings.goalMl))
-    setBottleSizeInput(String(waterSettings.bottleSizeMl))
-  }
-
   // Reminders belong to this device, so they'd keep coming after sign-out.
+  // A delete still waiting out its Undo can't be sent once signed out either.
   // Best effort: a failure or a stalled service worker mustn't block signing out.
   // This device only: the default scope signs out your other devices too.
   async function handleSignOut() {
     onError('')
     await Promise.race([
-      disablePushReminders().catch(() => {}),
+      Promise.all([commitAll(), disablePushReminders().catch(() => {})]),
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ])
     const { error } = await supabase.auth.signOut({ scope: 'local' })
-    if (error) onError(error.message)
+    // Signed out all the same if only the server couldn't be told.
+    if (error && hasStoredLogin()) onError(error.message)
   }
 
   return (
@@ -184,8 +181,8 @@ function SettingsModal({
             inputMode="numeric"
             min="1"
             value={goalInput}
-            onChange={(e) => handleWaterNumberChange('goalMl', setGoalInput, e.target.value)}
-            onBlur={restoreWaterNumbers}
+            onChange={(e) => setGoalInput(e.target.value)}
+            onBlur={() => saveWaterNumber('goalMl', setGoalInput, goalInput)}
             className={`${VALUE} tabular-nums`}
           />
           <span className="-ml-2 text-chalk-dim">ml</span>
@@ -197,8 +194,8 @@ function SettingsModal({
               inputMode="numeric"
               min="1"
               value={bottleSizeInput}
-              onChange={(e) => handleWaterNumberChange('bottleSizeMl', setBottleSizeInput, e.target.value)}
-              onBlur={restoreWaterNumbers}
+              onChange={(e) => setBottleSizeInput(e.target.value)}
+              onBlur={() => saveWaterNumber('bottleSizeMl', setBottleSizeInput, bottleSizeInput)}
               className={`${VALUE} tabular-nums`}
             />
             <span className="-ml-2 text-chalk-dim">ml</span>

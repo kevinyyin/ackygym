@@ -32,7 +32,23 @@ export async function enablePushReminders(userId) {
     auth: keys.auth,
     time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   })
-  if (error) throw error
+  if (error) {
+    // Settings reads the subscription as "on", so an unsaved one can't stay.
+    await subscription.unsubscribe().catch(() => {})
+    throw error
+  }
+}
+
+// Reminders follow the phone's time zone when you travel.
+export async function updateReminderTimeZone() {
+  const subscription = await getPushSubscription()
+  if (!subscription) return
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  await supabase
+    .from('push_subscriptions')
+    .update({ time_zone: timeZone })
+    .eq('endpoint', subscription.endpoint)
+    .neq('time_zone', timeZone)
 }
 
 export async function disablePushReminders() {

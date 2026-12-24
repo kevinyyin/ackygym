@@ -59,6 +59,8 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
   // in two round trips instead of two per set.
   async function handleRepeat() {
     if (repeatingRef.current || !sets || sets.length === 0) return
+    // Closed at once: Cancel can't stop a save that has started.
+    setConfirmRepeat(false)
     repeatingRef.current = true
     setRepeating(true)
     onError('')
@@ -73,13 +75,11 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
       onError(error.message)
       repeatingRef.current = false
       setRepeating(false)
-      setConfirmRepeat(false)
       return
     }
 
     repeatingRef.current = false
     setRepeating(false)
-    setConfirmRepeat(false)
     onRepeated()
     onClose()
   }

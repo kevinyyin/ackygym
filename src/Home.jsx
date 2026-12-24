@@ -69,6 +69,7 @@ function Home({
   // Goes up with every write, so a fetch that overlapped one is known to be out of date.
   const writesRef = useRef(0)
   const mountedRef = useRef(false)
+  const lastRepeatAtRef = useRef(-Infinity)
   const { failed, version, fail, retry } = useLoadRetry()
   const reopenCount = useReopenCount()
   // A routine carried past midnight still counts the sets from before it.
@@ -230,6 +231,13 @@ function Home({
     })
   }
 
+  // The button on a row stays under the finger, so it ignores an accidental double tap.
+  function handleRepeatTap(e, set) {
+    if (e.timeStamp - lastRepeatAtRef.current < 600) return
+    lastRepeatAtRef.current = e.timeStamp
+    handleRepeatSet(set)
+  }
+
   // Single and bulk deletes share one path (and one Undo); a single delete is one id.
   function stageSetDelete(ids, message) {
     const exerciseIds = new Set(todaysSets.filter((s) => ids.includes(s.id)).map((s) => s.exercise_id))
@@ -241,7 +249,9 @@ function Home({
         const { error } = await supabase.from('sets').delete().in('id', ids).eq('user_id', session.user.id)
         if (error) {
           if (isForeground) onError(error.message)
-          return
+          // It may be deleted after all, with only the reply lost.
+          setRefreshKey((key) => key + 1)
+          return false
         }
         // Dropped locally before the refetch so the rows can't reappear in
         // the gap between the delete landing and fresh data arriving.
@@ -274,11 +284,11 @@ function Home({
     if (error) {
       show({ weight: set.weight, reps: set.reps })
       onError(error.message)
-      return
     }
-    // The edit can win or lose the trophy, for this set or a later one.
+    // The edit can win or lose the trophy, for this set or a later one. After an
+    // error too: it may be saved after all, with only the reply lost.
     const { error: prError } = await recomputeIsPr(session.user.id, set.exercise_id)
-    if (prError) onError(prError.message)
+    if (prError && !error) onError(prError.message)
     setRefreshKey((key) => key + 1)
   }
 
@@ -307,7 +317,11 @@ function Home({
     if (error) {
       setNote(previousNote)
       onError(error.message)
+      setRefreshKey((key) => key + 1)
+      return
     }
+    // Again, in case a fetch put the old one back while this was saving.
+    setNote(nextNote)
   }
 
   return (
@@ -481,7 +495,7 @@ function Home({
                           onOpen={() =>
                             setSetActions(({ opens }) => ({ open: true, target: { set, number: i + 1 }, opens: opens + 1 }))
                           }
-                          onRepeat={() => handleRepeatSet(set)}
+                          onRepeat={(e) => handleRepeatTap(e, set)}
                           onRetry={() => handleSaveSet(set)}
                         />
                       ))}

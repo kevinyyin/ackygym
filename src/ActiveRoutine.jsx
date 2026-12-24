@@ -57,7 +57,8 @@ function ActiveRoutine({ routine, userId, weightUnit, ownSets, onExit, onLogSet 
     async function loadRows() {
       const results = await Promise.all(
         routine.routine_exercises.map(async (re) => {
-          const { data, error } = await fetchLastSet(userId, re.exercise_id)
+          // The card waits for these, and they only fill in last time's numbers.
+          const { data, error } = await fetchLastSet(userId, re.exercise_id, 5000)
           const last = error ? undefined : data
           return {
             exerciseId: re.exercise_id,

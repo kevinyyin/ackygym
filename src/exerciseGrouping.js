@@ -1,4 +1,4 @@
-import { sortMuscleGroups } from './muscleGroupOrder'
+import { sortMuscleGroups } from './muscleGroupOrder.js'
 
 // An exercise's group for display purposes: its primary muscle (falling back
 // to secondary), matching the convention used elsewhere (see LiftsPage.jsx).

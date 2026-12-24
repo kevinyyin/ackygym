@@ -34,6 +34,7 @@ function TrendChart({ data, formatTooltip, referenceValue, minimal = false, clas
           {referenceValue && (
             <ReferenceLine
               y={referenceValue}
+              ifOverflow="extendDomain"
               stroke="var(--color-chalk-dim)"
               strokeDasharray="4 4"
               label={{

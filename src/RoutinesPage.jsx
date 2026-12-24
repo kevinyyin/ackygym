@@ -9,7 +9,17 @@ import LoadError from './LoadError'
 // Routine management, split out of Home so that page can stay focused on
 // today's status/logging. The exercise library itself lives on the
 // Exercises segment (LiftsPage).
-function RoutinesPage({ session, profiles, schedule, onScheduleSaved, onError, onActiveRoutineChange }) {
+// `onRetrySchedule` is given when the schedule failed to load.
+function RoutinesPage({
+  session,
+  profiles,
+  schedule,
+  scheduleLoaded,
+  onRetrySchedule,
+  onScheduleSaved,
+  onError,
+  onActiveRoutineChange,
+}) {
   const navigate = useNavigate()
   const [exercises, setExercises] = useCachedState('routinesPage:exercises', [])
   const [routines, setRoutines] = useCachedState('routinesPage:routines', [])
@@ -68,6 +78,8 @@ function RoutinesPage({ session, profiles, schedule, onScheduleSaved, onError, o
       exercises={exercises}
       profiles={profiles}
       schedule={schedule}
+      scheduleLoaded={scheduleLoaded}
+      onRetrySchedule={onRetrySchedule}
       userId={session.user.id}
       onRoutinesChanged={() => {
         setRoutinesVersion((v) => v + 1)

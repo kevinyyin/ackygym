@@ -163,7 +163,7 @@ function RepRangeField({ routineExercise, ownRoutineIds, onSaved, onError }) {
   )
 }
 
-function AddExerciseToRoutine({ routine, availableExercises, repRangeFor, onAdded, onCancel, onError }) {
+function AddExerciseToRoutine({ routine, availableExercises, library, repRangeFor, onAdded, onCancel, onError }) {
   // Nothing preselected: one stray tap on Add used to insert whichever
   // exercise happened to be first in the list.
   const [exerciseId, setExerciseId] = useState('')
@@ -197,6 +197,7 @@ function AddExerciseToRoutine({ routine, availableExercises, repRangeFor, onAdde
     <div className="flex flex-col gap-2">
       <ExercisePicker
         exercises={availableExercises}
+        library={library}
         value={exerciseId}
         onChange={setExerciseId}
         placeholder="Search exercises to add"
@@ -225,11 +226,27 @@ function AddExerciseToRoutine({ routine, availableExercises, repRangeFor, onAdde
 
 function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered, onError }) {
   const [items, setItems] = useState(routine.routine_exercises)
+  // The order on screen, read by the drag handlers: a fast drag can end before
+  // its last move has rendered.
+  const itemsRef = useRef(items)
+  // Saves run one at a time, so an older order can't land after a newer one.
+  const saveRef = useRef(Promise.resolve())
+  const saveSeqRef = useRef(0)
+  const savingRef = useRef(0)
   const draggingIdRef = useRef(null)
   const orderChangedRef = useRef(false)
 
+  function show(next) {
+    itemsRef.current = next
+    setItems(next)
+  }
+
   useEffect(() => {
-    if (draggingIdRef.current === null) setItems(routine.routine_exercises)
+    // A reload from an earlier save must not undo a newer move; the last save reloads again.
+    if (draggingIdRef.current === null && savingRef.current === 0) {
+      itemsRef.current = routine.routine_exercises
+      setItems(routine.routine_exercises)
+    }
   }, [routine.routine_exercises])
 
   function handlePointerDown(e, id) {
@@ -252,43 +269,46 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
     const targetId = Number(row.dataset.reorderId)
     if (targetId === draggingId) return
 
-    setItems((current) => {
-      const fromIndex = current.findIndex((it) => it.id === draggingId)
-      const toIndex = current.findIndex((it) => it.id === targetId)
-      if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return current
-      const next = [...current]
-      const [moved] = next.splice(fromIndex, 1)
-      next.splice(toIndex, 0, moved)
-      return next
-    })
+    const next = [...itemsRef.current]
+    const fromIndex = next.findIndex((it) => it.id === draggingId)
+    const toIndex = next.findIndex((it) => it.id === targetId)
+    if (fromIndex === -1 || toIndex === -1) return
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    show(next)
     orderChangedRef.current = true
   }
 
   function handlePointerCancel() {
     draggingIdRef.current = null
-    setItems(routine.routine_exercises)
+    show(routine.routine_exercises)
   }
 
   async function persistOrder(nextItems) {
     onError('')
-    const results = await Promise.all(
-      nextItems.map((item, index) =>
-        supabase.from('routine_exercises').update({ position: index }).eq('id', item.id)
+    const seq = ++saveSeqRef.current
+    const save = saveRef.current.then(() =>
+      Promise.all(
+        nextItems.map((item, index) =>
+          supabase.from('routine_exercises').update({ position: index }).eq('id', item.id)
+        )
       )
     )
-    const failed = results.find((r) => r.error)
-    if (failed) {
-      onError(failed.error.message)
-      return
-    }
-    onReordered()
+    saveRef.current = save.catch(() => {})
+    savingRef.current += 1
+    const results = await save
+    savingRef.current -= 1
+    const error = results.find((r) => r.error)?.error
+    if (error) onError(error.message)
+    // A partial failure refetches the real order.
+    if (error || seq === saveSeqRef.current) onReordered()
   }
 
   async function handlePointerUp() {
     const draggingId = draggingIdRef.current
     draggingIdRef.current = null
     if (draggingId === null || !orderChangedRef.current) return
-    await persistOrder(items)
+    await persistOrder(itemsRef.current)
   }
 
   // Keyboard/pointer-free alternative to drag-to-reorder — moves an item one
@@ -300,7 +320,7 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
 
     const next = [...items]
     ;[next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]]
-    setItems(next)
+    show(next)
     await persistOrder(next)
   }
 
@@ -361,7 +381,7 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
           <ConfirmDeleteButton
             onConfirm={() => {
               // Gone at once; a failed delete refetches, which brings it back.
-              setItems((current) => current.filter((it) => it.id !== re.id))
+              show(itemsRef.current.filter((it) => it.id !== re.id))
               onRemove(re.id)
             }}
             idleLabel={`Remove ${re.exercises.name} from ${routine.name}`}
@@ -374,7 +394,7 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
   )
 }
 
-function DayToggles({ routine, schedule, userId, onPlan, onChanged, onError }) {
+function DayToggles({ routine, schedule, scheduleLoaded, onRetrySchedule, userId, onPlan, onChanged, onError }) {
   async function toggleDay(day) {
     onError('')
     const existing = schedule.find((s) => s.user_id === userId && s.day_of_week === day)
@@ -412,9 +432,11 @@ function DayToggles({ routine, schedule, userId, onPlan, onChanged, onError }) {
         key={day}
         type="button"
         onClick={() => toggleDay(day)}
+        // Until the plan is known, a tap could take a day from another routine unseen.
+        disabled={!scheduleLoaded}
         aria-pressed={linked}
         aria-label={WEEKDAY_NAME[day]}
-        className="h-11 px-0.5"
+        className="h-11 px-0.5 disabled:opacity-40"
       >
         <span
           className={`flex h-full items-center justify-center rounded-full border text-[13px] font-semibold transition-colors ${
@@ -425,6 +447,14 @@ function DayToggles({ routine, schedule, userId, onPlan, onChanged, onError }) {
         >
           {WEEKDAY_SHORT[day].slice(0, 2)}
         </span>
+      </button>
+    )
+  }
+
+  if (!scheduleLoaded && onRetrySchedule) {
+    return (
+      <button type="button" onClick={onRetrySchedule} className="min-h-11 text-left text-[15px] text-chalk-dim">
+        Couldn’t load your week. <span className="font-semibold text-blue-400">Try again</span>
       </button>
     )
   }
@@ -495,6 +525,8 @@ function Routines({
   exercises,
   profiles,
   schedule,
+  scheduleLoaded,
+  onRetrySchedule,
   userId,
   onRoutinesChanged,
   onScheduleChanged,
@@ -632,7 +664,9 @@ function Routines({
         const { error } = await supabase.from('routines').delete().eq('id', routine.id)
         if (error) {
           if (isForeground) onError(error.message)
-          return
+          // It may be deleted after all, with only the reply lost.
+          onRoutinesChanged()
+          return false
         }
         onRoutinesChanged()
       },
@@ -672,8 +706,11 @@ function Routines({
         }))
       )
       if (exercisesError) {
+        // An empty copy is no copy; if this fails too, the refetch shows it.
+        await supabase.from('routines').delete().eq('id', newRoutine.id)
         onError(exercisesError.message)
         setDuplicatingId(null)
+        onRoutinesChanged()
         return
       }
     }
@@ -825,6 +862,7 @@ function Routines({
                                   <AddExerciseToRoutine
                                     routine={routine}
                                     availableExercises={availableExercises}
+                                    library={exercises}
                                     repRangeFor={repRangeFor}
                                     onAdded={onRoutinesChanged}
                                     onCancel={() => toggleAddExerciseOpen(routine.id)}
@@ -867,6 +905,8 @@ function Routines({
                               <DayToggles
                                 routine={routine}
                                 schedule={plannedSchedule}
+                                scheduleLoaded={scheduleLoaded}
+                                onRetrySchedule={onRetrySchedule}
                                 userId={userId}
                                 onPlan={planDay}
                                 onChanged={onScheduleChanged}

@@ -18,6 +18,8 @@ import { usePersistedState } from './usePersistedState'
 import { msUntilMidnight, toDateString } from './dateUtils'
 import { clearUnsavedSets } from './unsavedSets'
 import { useRestTimer } from './useRestTimer'
+import { useReopenCount } from './useReopenCount'
+import { updateReminderTimeZone } from './pushReminders'
 import Sheet from './Sheet'
 import TimerPanel from './TimerPanel'
 import TimerPill from './TimerPill'
@@ -250,6 +252,12 @@ function App() {
     fetchSchedule()
   }, [session, scheduleVersion, loadVersion, handleError, fail])
 
+  const signedIn = session !== null
+  const reopenCount = useReopenCount()
+  useEffect(() => {
+    if (signedIn) updateReminderTimeZone().catch(() => {})
+  }, [signedIn, reopenCount])
+
   // Warm the other tabs' code after Today has had its turn on the network.
   useEffect(() => {
     if (!session) return
@@ -400,6 +408,8 @@ function App() {
                             session={session}
                             profiles={profiles}
                             schedule={schedule}
+                            scheduleLoaded={scheduleLoaded}
+                            onRetrySchedule={loadFailed ? retry : undefined}
                             onScheduleSaved={() => setScheduleVersion((v) => v + 1)}
                             onError={handleError}
                             onActiveRoutineChange={setActiveRoutine}

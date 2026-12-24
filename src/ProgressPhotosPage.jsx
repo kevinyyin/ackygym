@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { supabase } from './supabaseClient'
 import Card from './Card'
@@ -17,6 +17,7 @@ import { useModalFocusTrap } from './useModalFocusTrap'
 import { shrinkPhoto } from './shrinkPhoto'
 import SelectControls from './SelectControls'
 import { useLoadRetry } from './useLoadRetry'
+import { useReopenCount } from './useReopenCount'
 import LoadError from './LoadError'
 
 const BUCKET = 'progress-photos'
@@ -34,6 +35,9 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
   const [photos, setPhotos] = useCachedState('photos:photos', [])
   const [photosLoaded, setPhotosLoaded] = useCachedState('photos:photosLoaded', false)
   const [signedUrlByPath, setSignedUrlByPath] = useState({})
+  // What the current URLs were signed for, and when they need renewing.
+  const signedRef = useRef({ photos: null, renewAt: 0 })
+  const reopenCount = useReopenCount()
   const [refreshKey, setRefreshKey] = useState(0)
   const { failed, version, fail, retry } = useLoadRetry()
   const [uploading, setUploading] = useState(false)
@@ -78,6 +82,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
 
   useEffect(() => {
     if (photos.length === 0) return
+    if (signedRef.current.photos === photos && Date.now() < signedRef.current.renewAt) return
 
     let cancelled = false
 
@@ -98,6 +103,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
         if (entry.signedUrl) next[entry.path] = entry.signedUrl
       }
       setSignedUrlByPath(next)
+      signedRef.current = { photos, renewAt: Date.now() + (SIGNED_URL_TTL * 1000) / 2 }
     }
 
     fetchSignedUrls()
@@ -105,7 +111,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
     return () => {
       cancelled = true
     }
-  }, [photos, onError, fail])
+  }, [photos, reopenCount, onError, fail])
 
   useEffect(() => {
     if (!viewingPhoto) return
@@ -215,7 +221,8 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
         const { error: removeError } = await supabase.storage.from(BUCKET).remove(paths)
         if (removeError) {
           if (isForeground) onError(removeError.message)
-          return
+          setRefreshKey((k) => k + 1)
+          return false
         }
 
         const { error: deleteError } = await supabase
@@ -226,7 +233,9 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
 
         if (deleteError) {
           if (isForeground) onError(deleteError.message)
-          return
+          // It may be deleted after all, with only the reply lost.
+          setRefreshKey((k) => k + 1)
+          return false
         }
 
         setRefreshKey((k) => k + 1)

@@ -14,14 +14,17 @@ function start() {
     put: async (key, response) => void store.set(path(key), response),
     delete: async (key) => store.delete(path(key)),
   }
-  const world = { online: true, files: {} }
+  const world = { online: true, slowMs: 0, files: {} }
   const handlers = {}
   const context = vm.createContext({
-    URL, Response, Error, Set,
+    URL, Response, Error, Set, Promise,
+    // The 4 seconds a page may take, in short.
+    setTimeout: (fn) => setTimeout(fn, 30),
     self: { addEventListener: (type, fn) => (handlers[type] = fn), location: { origin: ORIGIN }, skipWaiting() {}, clients: {} },
     caches: { open: async () => cache, match: async (key) => store.get(path(key))?.clone() },
     fetch: async (key) => {
       if (!world.online) throw new TypeError('Failed to fetch')
+      if (world.slowMs) await new Promise((resolve) => setTimeout(resolve, world.slowMs))
       const file = world.files[path(key)]
       // As vercel.json does: anything unknown is answered with the page.
       return new Response(file ?? world.files['/'], { headers: { 'content-type': file && path(key) !== '/' ? 'text/plain' : 'text/html' } })
@@ -92,6 +95,20 @@ app.world.files = { ...deploy('four'), '/asset-manifest.json': deploy('five')['/
 await app.open()
 app.world.online = false
 assert.match(await app.open(), /two\.js/)
+
+// A connection that hangs: the copy opens, and the late page is stored for next time.
+app.world.online = true
+app.world.files = deploy('six')
+app.world.slowMs = 90
+assert.match(await app.open(), /two\.js/)
+assert.equal(await app.request('/assets/two-page.js'), 'page two', 'the copy on screen can still open its tabs')
+app.world.slowMs = 0
+assert.match(await app.open(), /six\.js/)
+assert.deepEqual([...app.store.keys()].sort(), files('six'), 'and its files go once the new one opens in time')
+const fresh = start()
+fresh.world.files = deploy('six')
+fresh.world.slowMs = 90
+assert.match(await fresh.open(), /six\.js/, 'without a copy it waits')
 
 for (const [url, options] of [
   ['https://db.supabase.test/rest/v1/sets', {}],

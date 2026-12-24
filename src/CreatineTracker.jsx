@@ -44,19 +44,21 @@ function CreatineTracker({ session, onError }) {
 
   const taken = takenUserIds.has(session.user.id)
 
-  // The check flips at once; a failed save reports and refetches the real state.
+  // The check flips at once; a failed save flips it back, and refetches in case it landed after all.
   async function handleToggle() {
     if (savingRef.current) return
     savingRef.current = true
     tapsRef.current += 1
     onError('')
     const userId = session.user.id
-    setTakenUserIds((current) => {
-      const next = new Set(current)
-      if (taken) next.delete(userId)
-      else next.add(userId)
-      return next
-    })
+    const show = (isTaken) =>
+      setTakenUserIds((current) => {
+        const next = new Set(current)
+        if (isTaken) next.add(userId)
+        else next.delete(userId)
+        return next
+      })
+    show(!taken)
     const { error } = taken
       ? await supabase.from('creatine_logs').delete().eq('user_id', userId).eq('date', today)
       : await supabase.from('creatine_logs').insert({ user_id: userId, date: today })
@@ -65,6 +67,7 @@ function CreatineTracker({ session, onError }) {
     // 23505: already logged, on another device. That is what the tap asked for.
     if (error && error.code !== '23505') {
       onError(error.message)
+      show(taken)
       setRefreshKey((k) => k + 1)
     }
   }

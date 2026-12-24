@@ -1,15 +1,18 @@
 // Shows reminders sent by the creatine-reminder edge function, and keeps a copy
-// of the app's own files so it opens without a connection. The network always
-// comes first; the copy is only used when that fails. Data from Supabase is
-// another origin and never passes through here.
+// of the app's own files so it opens without a connection. For the page the
+// network comes first; the copy is used when that fails or takes too long. The
+// files in /assets/ never change under one name, so there the copy comes first.
+// Data from Supabase is another origin and never passes through here.
 const CACHE = 'app-files'
+const PAGE_LIMIT_MS = 4000
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
   // Never blocks the install: reminders must work without the copy.
   event.waitUntil(
     fetch('/', { cache: 'no-store' })
-      .then(storeApp)
+      // An older copy may be on screen.
+      .then((page) => storeApp(page, true))
       .catch(() => {}),
   )
 })
@@ -25,22 +28,27 @@ self.addEventListener('fetch', (event) => {
 })
 
 async function openPage(event) {
-  try {
-    const page = await fetch(event.request)
+  const network = fetch(event.request).then((page) => {
     if (page.status >= 500) throw new Error('server error')
-    if (page.ok) event.waitUntil(storeApp(page.clone()).catch(() => {}))
     return page
-  } catch (error) {
-    const copy = await caches.match('/')
-    if (copy) return copy
-    throw error
-  }
+  })
+  // A page that comes too late for this opening is still stored for the next.
+  // The copy on screen by then loads its other tabs later, so its files stay.
+  let late = false
+  event.waitUntil(network.then((page) => page.ok && storeApp(page.clone(), late)).catch(() => {}))
+
+  const timeUp = new Promise((resolve) =>
+    setTimeout(() => {
+      late = true
+      resolve()
+    }, PAGE_LIMIT_MS),
+  )
+  const page = await Promise.race([network.catch(() => null), timeUp])
+  return page ?? (await caches.match('/')) ?? network
 }
 
 async function loadFile(request) {
-  const file = await fetch(request).catch(() => null)
-  if (file && isFile(file)) return file
-  return (await caches.match(request.url)) ?? file ?? Response.error()
+  return (await caches.match(request.url)) ?? fetch(request)
 }
 
 // A file that a newer deploy replaced is answered with the page itself (vercel.json).
@@ -48,8 +56,8 @@ const isFile = (response) => response.ok && !response.headers.get('content-type'
 
 // Stores this page with every file of its build, all or nothing: the page goes
 // in last, so a connection lost halfway leaves the previous copy working. Then
-// drops the files of older builds.
-async function storeApp(page) {
+// drops the files of older builds, unless one may be in use (`keepOld`).
+async function storeApp(page, keepOld = false) {
   if (isFile(page)) return
   const manifest = await (await fetch('/asset-manifest.json', { cache: 'no-store' })).json()
   const parts = Object.values(manifest)
@@ -70,6 +78,7 @@ async function storeApp(page) {
       }),
   )
   await cache.put('/', page)
+  if (keepOld) return
   await Promise.all(stored.filter((path) => path !== '/' && !files.has(path)).map((path) => cache.delete(path)))
 }
 

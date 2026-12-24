@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { normalizeExerciseName } from './normalizeExerciseName'
+import { searchExercises } from './searchExercises'
 import MusclePicker from './MusclePicker'
 
 function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
@@ -11,6 +12,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
+  // Resolves null when it couldn't load; the next call tries again.
   async function ensureCatalogLoaded() {
     if (catalog !== null) return catalog
 
@@ -21,8 +23,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
 
     if (error) {
       onError(error.message)
-      setCatalog([])
-      return []
+      return null
     }
     setCatalog(data)
     return data
@@ -30,10 +31,10 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
 
   async function addToCatalogIfMissing(trimmedName, normalizedName, muscleRows) {
     const currentCatalog = await ensureCatalogLoaded()
-    const alreadyCataloged = currentCatalog.some(
+    const alreadyCataloged = currentCatalog?.some(
       (item) => normalizeExerciseName(item.name) === normalizedName
     )
-    if (alreadyCataloged) return
+    if (!currentCatalog || alreadyCataloged) return
 
     const { data: catalogInserted, error: catalogError } = await supabase
       .from('exercise_catalog')
@@ -63,13 +64,8 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
     ])
   }
 
-  const normalized = normalizeExerciseName(name)
-  const suggestions =
-    catalog && normalized
-      ? catalog
-          .filter((item) => normalizeExerciseName(item.name).includes(normalized))
-          .slice(0, 8)
-      : []
+  const { matches, isClose } = searchExercises(catalog ?? [], name)
+  const suggestions = normalizeExerciseName(name) ? matches.slice(0, 8) : []
 
   const musclesOf = (item) => Object.fromEntries(item.exercise_catalog_muscles.map((m) => [m.muscle, m.role]))
 
@@ -102,7 +98,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
     // A name typed out in full counts as picking its suggestion.
     const cataloged =
       Object.keys(selected).length === 0 &&
-      (await ensureCatalogLoaded()).find((item) => normalizeExerciseName(item.name) === normalizedName)
+      (await ensureCatalogLoaded())?.find((item) => normalizeExerciseName(item.name) === normalizedName)
     const muscles = cataloged ? musclesOf(cataloged) : selected
 
     const { data: inserted, error } = await supabase
@@ -127,6 +123,8 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
     if (muscleRows.length > 0) {
       const { error: muscleError } = await supabase.from('exercise_muscles').insert(muscleRows)
       if (muscleError) {
+        // Without this, trying again would add the exercise a second time.
+        await supabase.from('exercises').delete().eq('id', inserted.id)
         onError(muscleError.message)
         submittingRef.current = false
         setSubmitting(false)
@@ -162,11 +160,14 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
             onBlur={() => setTimeout(() => setDropdownOpen(false), 150)}
             placeholder="Search or add an exercise"
             autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             aria-label="Exercise name"
             className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
           {dropdownOpen && suggestions.length > 0 && (
             <ul className="absolute top-full left-0 z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-field bg-surface-2 py-1 shadow-[0_10px_30px_var(--shadow-tint)]">
+              {isClose && <li className="px-4 pt-3 pb-1 text-caption text-chalk-dim">Closest matches</li>}
               {suggestions.map((item) => (
                 <li key={item.id}>
                   <button
