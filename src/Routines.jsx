@@ -76,7 +76,7 @@ function RepRangeField({ routineExercise, ownRoutineIds, onSaved, onError }) {
 
   async function handleSave(e) {
     e.preventDefault()
-    const parse = (v) => (v !== '' && Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null)
+    const parse = (v) => (v === '' ? null : Number(v))
     let [nextMin, nextMax] = [parse(min), parse(max)]
     if (nextMin !== null && nextMax !== null && nextMin > nextMax) [nextMin, nextMax] = [nextMax, nextMin]
     setOpen(false)
