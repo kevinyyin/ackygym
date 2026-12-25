@@ -545,7 +545,7 @@ function Routines({
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
   const appliedInitialCollapse = useRef(false)
   const [routineToDelete, setRoutineToDelete] = useState(null)
-  const [duplicatingId, setDuplicatingId] = useState(null)
+  const [duplicating, setDuplicating] = useState(false)
   const [actions, setActions] = useState(null)
   // The current row, not the one tapped: a rename has to show in the sheet, and
   // be what the next rename is compared with.
@@ -663,8 +663,8 @@ function Routines({
   // starting point the user will deliberately assign a day to, not an
   // instant second instance of an already-scheduled routine.
   async function handleDuplicateRoutine(routine) {
-    if (duplicatingId !== null) return
-    setDuplicatingId(routine.id)
+    if (duplicating) return
+    setDuplicating(true)
     onError('')
 
     const { data: newRoutine, error: insertError } = await supabase
@@ -675,7 +675,7 @@ function Routines({
 
     if (insertError) {
       onError(insertError.message)
-      setDuplicatingId(null)
+      setDuplicating(false)
       return
     }
 
@@ -695,13 +695,13 @@ function Routines({
         // An empty copy is no copy; if this fails too, the refetch shows it.
         await supabase.from('routines').delete().eq('id', newRoutine.id)
         onError(exercisesError.message)
-        setDuplicatingId(null)
+        setDuplicating(false)
         onRoutinesChanged()
         return
       }
     }
 
-    setDuplicatingId(null)
+    setDuplicating(false)
     onRoutinesChanged()
   }
 
@@ -966,7 +966,7 @@ function Routines({
         )}
         <Button
           variant="secondary"
-          disabled={duplicatingId !== null}
+          disabled={duplicating}
           onClick={() => {
             closeActions()
             handleDuplicateRoutine(actionsRoutine)
