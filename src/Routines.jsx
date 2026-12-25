@@ -526,7 +526,7 @@ function dayLabel(days) {
 
 function Routines({
   routines,
-  loaded = true,
+  loaded,
   exercises,
   profiles,
   schedule,

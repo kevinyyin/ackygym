@@ -19,9 +19,8 @@ function ConfirmDeleteButton({
   armedChildren,
   disabled = false,
   danger = true,
-  className = '',
+  className,
   idleClassName = 'text-chalk-dim hover:text-danger',
-  armedClassName = '',
 }) {
   const [armed, setArmed] = useState(false)
   const timeoutRef = useRef(null)
@@ -49,7 +48,7 @@ function ConfirmDeleteButton({
         aria-label={armed ? armedLabel : idleLabel}
         className={
           armed
-            ? `${className} ${armedClassName} scale-105 font-bold ${
+            ? `${className} scale-105 ${
                 danger ? 'text-danger ring-1 ring-danger/50' : 'text-blue-400 ring-1 ring-blue-500/50'
               }`
             : `${className} ${idleClassName}`

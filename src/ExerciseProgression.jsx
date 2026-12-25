@@ -206,7 +206,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
                         value={draftReps}
                         onChange={(e) => setDraftReps(e.target.value)}
                         aria-label="Reps"
-                        className={`${fieldClasses} w-16`}
+                        className={fieldClasses}
                       />
                       <button
                         type="button"

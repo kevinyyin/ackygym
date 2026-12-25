@@ -1,6 +1,6 @@
-function Card({ className = '', children, ...rest }) {
+function Card({ className, children }) {
   return (
-    <div className={`rounded-card bg-surface ${className}`} {...rest}>
+    <div className={`rounded-card bg-surface ${className}`}>
       {children}
     </div>
   )

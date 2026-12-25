@@ -5,7 +5,7 @@ import { searchExercises } from './searchExercises'
 import MusclePicker from './MusclePicker'
 import { FIELD, PILL } from './fieldClasses'
 
-function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
+function AddExerciseForm({ exercises, onAdded, onError }) {
   const [name, setName] = useState('')
   const [selected, setSelected] = useState({})
   const [catalog, setCatalog] = useState(null)
@@ -183,7 +183,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
         </button>
       </div>
 
-      {showMuscleGroups && <MusclePicker selected={selected} onChange={setSelected} onError={onError} />}
+      <MusclePicker selected={selected} onChange={setSelected} onError={onError} />
     </form>
   )
 }

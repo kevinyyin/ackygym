@@ -20,7 +20,7 @@ const WATCH_MS = 5 * 60_000
 // Resolves { error, logged: [{ id, isPr }], unsure } in the same order. `unsure`
 // means they may have been saved all the same: pass it back in when retrying,
 // and sets that turn out to be there aren't logged twice.
-export function logSets(userId, sets, { date = getTodayDateString(), unsure } = {}) {
+export function logSets(userId, sets, { date = getTodayDateString(), unsure }) {
   const result = queue.then(() => insertSets(userId, sets, date, unsure?.date === date ? unsure : undefined))
   queue = result.catch(() => {})
   return result

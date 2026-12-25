@@ -4,7 +4,7 @@
 // Sheet (both bg-surface), surface on the bare page.
 const TONES = { surface: 'bg-surface', 'surface-2': 'bg-surface-2' }
 
-function Skeleton({ tone = 'surface', className = '' }) {
+function Skeleton({ tone = 'surface', className }) {
   return <div aria-hidden="true" className={`skeleton rounded-card ${TONES[tone]} ${className}`} />
 }
 

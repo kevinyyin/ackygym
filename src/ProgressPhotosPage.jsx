@@ -366,10 +366,10 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
 
       {selectMode && selectedPhotoIds.size > 0 && (
         <div className="flex gap-2">
-          <Button variant="secondary" className="flex-1 px-4 text-[15px]" onClick={() => setPhotoIdsToShare([...selectedPhotoIds])}>
+          <Button variant="secondary" className="flex-1" onClick={() => setPhotoIdsToShare([...selectedPhotoIds])}>
             Share {selectedPhotoIds.size}
           </Button>
-          <Button variant="destructive" className="flex-1 px-4 text-[15px]" onClick={() => setConfirmBulkDelete(true)}>
+          <Button variant="destructive" className="flex-1" onClick={() => setConfirmBulkDelete(true)}>
             Delete {selectedPhotoIds.size}
           </Button>
         </div>

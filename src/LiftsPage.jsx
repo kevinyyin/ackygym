@@ -420,7 +420,6 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
       <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add exercise">
         <AddExerciseForm
           exercises={exercises}
-          showMuscleGroups
           onAdded={() => {
             setAddOpen(false)
             setExercisesVersion((v) => v + 1)
