@@ -323,7 +323,6 @@ function App() {
             escape this scroller and make the shell itself scrollable. */}
         <main
           ref={scrollRootRef}
-          data-scroll-root
           className="relative h-full overflow-y-auto overscroll-y-contain"
         >
           <div className="mx-auto flex max-w-md flex-col gap-6 px-6 pt-[calc(env(safe-area-inset-top)+3.5rem)] pb-[calc(env(safe-area-inset-bottom)+9rem)]">
