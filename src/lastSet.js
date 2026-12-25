@@ -5,8 +5,8 @@ import { withTimeLimit } from './timeLimit'
 // older by date. Ordering by `id` (the sets table's own column) also
 // sidesteps `.order(col, { foreignTable })`, which sorts only the embedded
 // workout, not the sets.
-export async function fetchLastSet(userId, exerciseId, limitMs) {
-  const { data, error } = await withTimeLimit(
+export function fetchLastSet(userId, exerciseId, limitMs) {
+  return withTimeLimit(
     (signal) =>
       supabase
         .from('sets')
@@ -19,6 +19,4 @@ export async function fetchLastSet(userId, exerciseId, limitMs) {
         .maybeSingle(),
     limitMs
   )
-
-  return { data, error }
 }
