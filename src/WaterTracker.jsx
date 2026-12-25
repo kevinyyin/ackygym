@@ -10,6 +10,7 @@ import { useCachedState } from './pageCache'
 import { useLoadRetry } from './useLoadRetry'
 import { useReopenCount } from './useReopenCount'
 import LoadError from './LoadError'
+import { FIELD } from './fieldClasses'
 
 const QUICK_ADD_ML = [250, 500, 750]
 // String ids are optimistic entries still saving (see handleAdd).
@@ -221,7 +222,7 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
               placeholder={isBottles ? 'Custom, bottles' : 'Custom, ml'}
               aria-label={isBottles ? 'Custom amount in bottles' : 'Custom amount in ml'}
               required
-              className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              className={`${FIELD} h-11 text-base tabular-nums`}
             />
             <button
               type="submit"

@@ -14,6 +14,7 @@ import HistoryChartModal from './HistoryChartModal'
 import { useLoadRetry } from './useLoadRetry'
 import { fetchAll } from './fetchAll'
 import LoadError from './LoadError'
+import { FIELD } from './fieldClasses'
 
 const COLLAPSED_COUNT = 3
 
@@ -181,12 +182,10 @@ function HistoryLogSection({
   const groupedEntries = groupByUser(entries, profiles, userId, 'entries')
   const normalizedDateFilter = dateFilter.trim()
 
-  const inputClasses =
-    'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const inputClasses = `${FIELD} h-11 text-base`
 
   const rowClasses = 'flex min-h-12 w-full items-center gap-2 pr-4 text-left text-base tabular-nums'
-  const sheetFieldClasses =
-    'h-14 w-full min-w-0 rounded-field bg-surface-2 px-4 text-[22px] font-semibold tabular-nums text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const sheetFieldClasses = `${FIELD} h-14 text-[22px] font-semibold tabular-nums`
 
   return (
     <>

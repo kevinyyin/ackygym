@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Sheet from './Sheet'
 import { calculatePlates, STANDARD_SETUP } from './plateCalculator'
+import { FIELD } from './fieldClasses'
 
 function plateSizeClass(weight) {
   if (weight >= 20) return 'h-24 w-3.5'
@@ -46,7 +47,7 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
             inputMode="decimal"
             value={weight}
             onChange={(e) => setWeight(e.target.value)}
-            className="mt-1.5 h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            className={`${FIELD} mt-1.5 h-11 text-base tabular-nums`}
           />
         </label>
         <label className="flex-1">
@@ -56,7 +57,7 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
             inputMode="decimal"
             value={bars[unit]}
             onChange={(e) => setBars({ ...bars, [unit]: e.target.value })}
-            className="mt-1.5 h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            className={`${FIELD} mt-1.5 h-11 text-base tabular-nums`}
           />
         </label>
       </div>

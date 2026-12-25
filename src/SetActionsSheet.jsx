@@ -4,9 +4,7 @@ import Button from './Button'
 import { NoteIcon, PencilIcon, RepeatIcon, TrashIcon } from './icons'
 import { isValidSet } from './validation'
 import { formatSet, toDisplayWeight, typedWeightToKg } from './weightUnits'
-
-const FIELD =
-  'w-full min-w-0 rounded-field bg-surface-2 px-4 text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+import { FIELD } from './fieldClasses'
 
 // Everything you can do to one of your own sets from Today. `target` is
 // { set, number }, or null when closed.

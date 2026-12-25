@@ -12,6 +12,7 @@ import { groupSetsByDate } from './groupByUser'
 import { byDateThenId } from './logSet'
 import { useLoadRetry } from './useLoadRetry'
 import LoadError from './LoadError'
+import { FIELD } from './fieldClasses'
 
 // Cross-day, cross-exercise browsing of the current user's own logged sets —
 // unlike Calendar (one day at a time) or Lifts (one exercise at a time),
@@ -77,8 +78,7 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
 
   const dateGroups = results ? groupSetsByDate(results) : null
 
-  const inputClasses =
-    'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const inputClasses = `${FIELD} h-11 text-base`
 
   return (
     <>

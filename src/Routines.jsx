@@ -16,6 +16,7 @@ import { groupBy, groupByUser } from './groupByUser'
 import Button from './Button'
 import Card from './Card'
 import Sheet from './Sheet'
+import { FIELD } from './fieldClasses'
 
 function GroupHeader({ children }) {
   return (
@@ -52,7 +53,7 @@ function RoutineNameField({ routine, onSaved, onError }) {
       onChange={(e) => setValue(e.target.value)}
       onBlur={handleBlur}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      className="h-11 w-full min-w-0 bg-surface-2 px-4 rounded-field text-base text-chalk placeholder:text-chalk-dim focus:outline-none focus:ring-2 focus:ring-blue-500"
+      className={`${FIELD} h-11 text-base`}
     />
   )
 }
@@ -105,7 +106,7 @@ function RepRangeField({ routineExercise, ownRoutineIds, onSaved, onError }) {
         : repMax != null
           ? `≤${repMax}`
           : null
-  const fieldClasses = "h-12 w-full min-w-0 bg-surface-2 px-4 text-[17px] tabular-nums rounded-field text-base text-chalk placeholder:text-chalk-dim focus:outline-none focus:ring-2 focus:ring-blue-500"
+  const fieldClasses = `${FIELD} h-12 text-[17px] tabular-nums`
 
   return (
     <>
@@ -201,7 +202,7 @@ function AddExerciseToRoutine({ routine, availableExercises, library, repRangeFo
         value={exerciseId}
         onChange={setExerciseId}
         placeholder="Search exercises to add"
-        inputClassName="h-11 w-full min-w-0 bg-surface-2 px-4 rounded-field text-base text-chalk placeholder:text-chalk-dim focus:outline-none focus:ring-2 focus:ring-blue-500"
+        inputClassName={`${FIELD} h-11 text-base`}
       />
       <div className="flex gap-2">
         <button

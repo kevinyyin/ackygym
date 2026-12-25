@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import Button from './Button'
+import { FIELD } from './fieldClasses'
 
 function Auth() {
   const [email, setEmail] = useState('')
@@ -19,8 +20,7 @@ function Auth() {
     if (error) setMessage(error.message)
   }
 
-  const inputClasses =
-    'h-12 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const inputClasses = `${FIELD} h-12 text-base`
 
   return (
     <div className="flex min-h-svh flex-col justify-center bg-ink p-4">

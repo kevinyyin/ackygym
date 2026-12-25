@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from './Button'
 import SegmentedControl from './SegmentedControl'
 import { REST_PRESETS, formatTime, useRemaining } from './useRestTimer'
+import { FIELD } from './fieldClasses'
 
 const STATUS_LABEL = {
   idle: 'Ready',
@@ -59,7 +60,7 @@ function TimerPanel({ timer }) {
           placeholder="Custom, seconds"
           aria-label="Custom rest in seconds"
           required
-          className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base tabular-nums text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          className={`${FIELD} h-11 text-base tabular-nums`}
         />
         <button
           type="submit"

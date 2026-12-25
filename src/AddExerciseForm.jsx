@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient'
 import { normalizeExerciseName } from './normalizeExerciseName'
 import { searchExercises } from './searchExercises'
 import MusclePicker from './MusclePicker'
+import { FIELD } from './fieldClasses'
 
 function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
   const [name, setName] = useState('')
@@ -153,7 +154,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
             autoCorrect="off"
             spellCheck={false}
             aria-label="Exercise name"
-            className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            className={`${FIELD} h-11 text-base`}
           />
           {dropdownOpen && suggestions.length > 0 && (
             <ul className="absolute top-full left-0 z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-field bg-surface-2 py-1 shadow-[0_10px_30px_var(--shadow-tint)]">

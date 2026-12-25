@@ -11,6 +11,7 @@ import {
   getProfileStorageKey,
   loadStoredProfile,
 } from './calorieMath'
+import { FIELD } from './fieldClasses'
 
 const GOAL_SEGMENTS = [
   { key: 'lose', label: 'Lose' },
@@ -77,8 +78,7 @@ function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
 
   const result = targetsFromProfile({ height, heightUnit, age, sex, activityLevel, goal }, toStorageWeightKg(weight, unit))
 
-  const inputClasses =
-    'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const inputClasses = `${FIELD} h-11 text-base`
   const labelClasses = 'flex flex-1 flex-col gap-1.5 text-caption text-chalk-dim'
 
   return (

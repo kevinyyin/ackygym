@@ -9,6 +9,7 @@ import ExercisePicker from './ExercisePicker'
 import Button from './Button'
 import { isValidSet } from './validation'
 import { toDisplayWeight, typedWeightToKg, convertWeightInput } from './weightUnits'
+import { FIELD } from './fieldClasses'
 
 function WorkoutForm({
   exercises,
@@ -137,8 +138,7 @@ function WorkoutForm({
     })
   }
 
-  const pickerClasses =
-    'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
+  const pickerClasses = `${FIELD} h-11 text-base`
   // The two numbers are what you check between sets, so they read large. The
   // label sits inside the field; the input fills it, so any tap lands on it.
   const numberClasses =

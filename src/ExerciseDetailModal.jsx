@@ -5,6 +5,7 @@ import MuscleTags from './MuscleTags'
 import MusclePicker from './MusclePicker'
 import MuscleBodyMap from './MuscleBodyMap'
 import ExerciseProgression from './ExerciseProgression'
+import { FIELD } from './fieldClasses'
 
 // Keyed by exercise id, so an open edit never carries over to the next exercise.
 function ExerciseHeader({ exercise, onEdit, onError }) {
@@ -51,7 +52,7 @@ function ExerciseHeader({ exercise, onEdit, onError }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           aria-label="Exercise name"
-          className="h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          className={`${FIELD} h-11 text-base`}
         />
         <button
           type="submit"
