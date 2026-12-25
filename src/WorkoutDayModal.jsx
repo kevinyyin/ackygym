@@ -56,7 +56,7 @@ function WorkoutDayModal({ date, userId, weightUnit, onClose, onError, onRepeate
   const exerciseGroups = sets ? groupSetsByExercise(sets) : null
 
   // One batch: logSets judges each set's PR against the earlier ones in it,
-  // in two round trips instead of two per set.
+  // and the number of round trips doesn't grow with the number of sets.
   async function handleRepeat() {
     if (repeatingRef.current || !sets || sets.length === 0) return
     // Closed at once: Cancel can't stop a save that has started.
