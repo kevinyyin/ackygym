@@ -23,12 +23,14 @@ export function groupSetsByExercise(sets) {
   }))
 }
 
+const selfFirst = (currentUserId, idOf, nameOf) => (a, b) => {
+  if (idOf(a) === currentUserId) return -1
+  if (idOf(b) === currentUserId) return 1
+  return nameOf(a).localeCompare(nameOf(b))
+}
+
 export function sortProfilesSelfFirst(profiles, currentUserId) {
-  return [...profiles].sort((a, b) => {
-    if (a.id === currentUserId) return -1
-    if (b.id === currentUserId) return 1
-    return displayName(a).localeCompare(displayName(b))
-  })
+  return [...profiles].sort(selfFirst(currentUserId, (p) => p.id, displayName))
 }
 
 export function groupByUser(rows, profiles, currentUserId, itemsKey = 'items') {
@@ -41,9 +43,5 @@ export function groupByUser(rows, profiles, currentUserId, itemsKey = 'items') {
       name: profileByUserId[userId] ? displayName(profileByUserId[userId]) : '…',
       [itemsKey]: items,
     }))
-    .sort((a, b) => {
-      if (a.userId === currentUserId) return -1
-      if (b.userId === currentUserId) return 1
-      return a.name.localeCompare(b.name)
-    })
+    .sort(selfFirst(currentUserId, (g) => g.userId, (g) => g.name))
 }
