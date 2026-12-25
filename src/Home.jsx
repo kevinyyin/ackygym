@@ -153,9 +153,7 @@ function Home({
   const visibleTodaysSets = allSets.filter((s) => s.workouts.date === today || isUnsaved(s))
   const groupedSets = groupByUser(visibleTodaysSets, profiles, session.user.id, 'sets')
   const ownTodaysSets = visibleTodaysSets.filter((s) => s.user_id === session.user.id)
-  const ownSetIds = visibleTodaysSets
-    .filter((s) => s.user_id === session.user.id && !isUnsaved(s))
-    .map((s) => s.id)
+  const ownSetIds = ownTodaysSets.filter((s) => !isUnsaved(s)).map((s) => s.id)
 
   const planLoaded = scheduleLoaded && routinesLoaded
   const loadFailed = (failed && !(routinesLoaded && todaysSetsLoaded)) || (scheduleFailed && !scheduleLoaded)
