@@ -1,4 +1,4 @@
-import { displayName } from './displayName'
+import { displayName } from './displayName.js'
 
 // Map.groupBy (keys in first-seen order), minus its iOS 17.4 floor.
 export function groupBy(list, keyOf) {

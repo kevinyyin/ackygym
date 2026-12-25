@@ -1,3 +1,4 @@
+import { groupBy } from './groupByUser.js'
 import { sortMuscleGroups } from './muscleGroupOrder.js'
 
 // An exercise's group for display purposes: its primary muscle (falling back
@@ -17,14 +18,9 @@ export function primaryMuscleGroup(exercise) {
 // MUSCLE_GROUP_ORDER with ungrouped ("Other") items last. Within a bucket,
 // items keep their relative order from the input list.
 export function groupByMuscle(list, getExercise) {
-  const buckets = new Map()
-  for (const item of list) {
-    const group = primaryMuscleGroup(getExercise(item))
-    const key = group.name ?? '__other__'
-    if (!buckets.has(key)) buckets.set(key, { key, name: group.name, label: group.label, items: [] })
-    buckets.get(key).items.push(item)
-  }
-  const groups = [...buckets.values()]
+  const groupOf = (item) => primaryMuscleGroup(getExercise(item))
+  const groups = [...groupBy(list, (item) => groupOf(item).name ?? '__other__')]
+    .map(([key, items]) => ({ key, ...groupOf(items[0]), items }))
   const named = groups.filter((g) => g.key !== '__other__')
   const other = groups.find((g) => g.key === '__other__')
   const sortedNamed = sortMuscleGroups(named)
