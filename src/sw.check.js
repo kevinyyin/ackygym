@@ -17,10 +17,10 @@ function start() {
   const world = { online: true, slowMs: 0, files: {} }
   const handlers = {}
   const context = vm.createContext({
-    URL, Response, Error, Set, Promise,
+    URL,
     // The 4 seconds a page may take, in short.
     setTimeout: (fn) => setTimeout(fn, 30),
-    self: { addEventListener: (type, fn) => (handlers[type] = fn), location: { origin: ORIGIN }, skipWaiting() {}, clients: {} },
+    self: { addEventListener: (type, fn) => (handlers[type] = fn), location: { origin: ORIGIN } },
     caches: { open: async () => cache, match: async (key) => store.get(path(key))?.clone() },
     fetch: async (key) => {
       if (!world.online) throw new TypeError('Failed to fetch')
