@@ -165,8 +165,7 @@ export async function recomputeIsPr(userId, exerciseId) {
 
   if (error) return { error }
 
-  // Sorted client-side — `.order(col, { foreignTable })` is a no-op on
-  // this project's PostgREST version, see lastSet.js for details.
+  // Sorted here: `.order(col, { foreignTable })` sorts only the embedded workout, not the sets.
   const sorted = [...data].sort(byDateThenId)
 
   const track = prTracker()

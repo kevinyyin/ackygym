@@ -4,8 +4,8 @@ import { withTimeLimit } from './timeLimit'
 // Sets are always logged against today's workout (see logSet.js — there's
 // no backdating), so `id` order already matches chronological order for a
 // given user+exercise. Ordering by `id` (the sets table's own column) also
-// sidesteps the documented PostgREST quirk where `.order(col, { foreignTable })`
-// is a silent no-op for a joined table's column.
+// sidesteps `.order(col, { foreignTable })`, which sorts only the embedded
+// workout, not the sets.
 export async function fetchLastSet(userId, exerciseId, limitMs) {
   const { data, error } = await withTimeLimit(
     (signal) =>

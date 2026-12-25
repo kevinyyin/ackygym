@@ -47,7 +47,7 @@ It's a React single-page app with Supabase as the whole backend (Postgres, Auth,
 - `App.jsx` holds the auth session and loads `profiles` and `schedule` once. Each page fetches its own data and refetches when a version counter in state is bumped. There is no global store.
 - Page data goes through `useCachedState` (`src/pageCache.js`), an in-memory cache, so switching tabs shows the last data right away while a fresh fetch runs. It's cleared on sign-out.
 - A set is a PR when it's a new heaviest weight, or more reps than ever at a weight already lifted (`src/pr.js`). Editing or deleting a set recomputes the PR flags for that exercise.
-- This project's PostgREST version silently ignores `.order(col, { foreignTable })`, so `src/lastSet.js` orders by the `sets` table's own `id` instead of a joined table's date.
+- `.order(col, { foreignTable })` sorts only the embedded rows, not the sets, so `src/lastSet.js` orders by the `sets` table's own `id` instead of a joined table's date.
 - Theme colors are Tailwind v4 tokens in `src/index.css`. Light and dark mode switch on a `data-theme` attribute on `<html>`.
 
 ## Tech stack

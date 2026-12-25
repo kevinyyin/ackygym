@@ -41,8 +41,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
         return
       }
 
-      // Sorted client-side — `.order(col, { foreignTable })` is a no-op on
-      // this project's PostgREST version, see lastSet.js for details.
+      // Sorted here: `.order(col, { foreignTable })` sorts only the embedded workout, not the sets.
       setSets(data.sort(byDateThenId))
     }
 
