@@ -249,7 +249,7 @@ function MonthGrid({ weeks, onDayClick }) {
               : day.isToday
                 ? 'font-semibold text-blue-400'
                 : 'text-chalk'
-            const clickable = !day.isFuture && onDayClick && day.level > 0
+            const clickable = onDayClick && day.level > 0
             const Cell = clickable ? 'button' : 'div'
             const description = day.isFuture ? undefined : `${day.label ?? 'No sets'} · ${formatDate(day.dateStr)}`
 
@@ -264,7 +264,7 @@ function MonthGrid({ weeks, onDayClick }) {
                 className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-full${clickable ? ' cursor-pointer active:bg-surface-2' : ''}`}
               >
                 <span className={`text-[15px] tabular-nums ${numberClass}`}>{day.date.getDate()}</span>
-                {!day.isFuture && day.level > 0 && (
+                {day.level > 0 && (
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: `var(--color-heat-${day.level})` }}
