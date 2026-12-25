@@ -2,7 +2,7 @@
 
 A mobile-first gym tracker for a household or a small group of friends. Everyone logs their own workouts, and everyone sees everyone's progress.
 
-It's a React single-page app with Supabase as the whole backend (Postgres, Auth, Storage). There is no server code in this repo. Add it to your phone's home screen and it opens full-screen like an app.
+It's a React single-page app with Supabase as the whole backend (Postgres, Auth, Storage). The only server code is one optional Supabase edge function, which sends creatine reminders. Add it to your phone's home screen and it opens full-screen like an app.
 
 ## Features
 
@@ -87,7 +87,7 @@ Open http://localhost:5173 and sign in. The app has no sign-up form: add each pe
 
 ## Supabase setup
 
-The schema isn't checked in (there are no migrations in this repo). The app expects these tables:
+Create these tables yourself; there is no script that builds them. The files in `supabase/migrations` are later changes to the original project's database, and some alter policies that a new project doesn't have, so don't run the folder against one. The table below already includes their columns.
 
 | Table | Columns the app uses | Notes |
 |---|---|---|
@@ -99,8 +99,8 @@ The schema isn't checked in (there are no migrations in this repo). The app expe
 | `exercise_catalog_muscles` | `catalog_id`, `muscle`, `role` | |
 | `workouts` | `id`, `user_id`, `date` | One per user per day |
 | `sets` | `id`, `workout_id`, `exercise_id`, `user_id`, `weight`, `reps`, `note`, `is_pr` | `weight` in kg |
-| `routines` | `id`, `user_id`, `name` | `user_id` defaults to the signed-in user |
-| `routine_exercises` | `id`, `routine_id`, `exercise_id`, `position` | |
+| `routines` | `id`, `user_id`, `name`, `position` | `user_id` defaults to the signed-in user; `position` is the owner's order and may be null |
+| `routine_exercises` | `id`, `routine_id`, `exercise_id`, `position`, `rep_min`, `rep_max` | `rep_min` and `rep_max` are the target rep range; either may be null |
 | `schedule` | `id`, `user_id`, `day_of_week`, `label`, `routine_id` | Unique on `(user_id, day_of_week)`; `0` = Sunday |
 | `body_weights` | `id`, `user_id`, `date`, `weight_kg` | Unique on `(user_id, date)` |
 | `calorie_logs` | `id`, `user_id`, `date`, `calories` | Unique on `(user_id, date)` |
@@ -110,7 +110,24 @@ The schema isn't checked in (there are no migrations in this repo). The app expe
 
 Storage: a private bucket named `progress-photos`. Files are uploaded under `<user_id>/` and shown through signed URLs.
 
-Access model (enforce it with row-level security): signed-in users can read everyone's rows, but can only write their own. Progress photos are readable by their owner, or by anyone once `shared` is true. Foreign keys block deleting an exercise that still has sets or routine entries; the app shows a friendly message for that case.
+Access model (enforce it with row-level security): signed-in users can read everyone's rows, but can only write their own. The exercise library is shared, so any signed-in user can add, rename and delete `exercises`, add and remove `exercise_muscles`, and add to the two catalog tables. A set must belong to one of its user's own workouts, on update as well as insert. Progress photos are readable by their owner, or by any signed-in user once `shared` is true, and a row's `path` must be in its user's own `<user_id>/` folder: otherwise someone could share another person's file by pointing a row at it. Grant every policy to `authenticated`, not `public`, or the anon key can read the rows. Foreign keys block deleting an exercise that still has sets or routine entries; the app shows a friendly message for that case.
+
+### Creatine reminders (optional)
+
+Hourly push notifications until creatine is checked off. Everything else works without them.
+
+1. Make a key pair: `npx web-push generate-vapid-keys`.
+2. Set `VITE_VAPID_PUBLIC_KEY` to the public key, in `.env` and wherever the app is built, then rebuild.
+3. Give the edge function both keys and deploy it:
+
+   ```bash
+   supabase secrets set VAPID_PUBLIC_KEY=<public-key> VAPID_PRIVATE_KEY=<private-key>
+   supabase functions deploy creatine-reminder
+   ```
+
+4. In `supabase/migrations/20261106000000_creatine_push_reminders.sql`, replace `<PROJECT_REF>` and `<ANON_KEY>`, then run it in the SQL editor. It creates `push_subscriptions` and the hourly job.
+
+The app and the function must use the same public key. Changing it later stops reminders on every phone until they are turned off and on again there.
 
 ## Scripts
 
@@ -124,12 +141,12 @@ Access model (enforce it with row-level security): signed-in users can read ever
 There's no test suite. A few pure modules have plain-Node assert checks (run them after `npm install`):
 
 ```bash
-node src/legacyRoutes.check.js && node src/pageCache.check.js && node src/streak.check.js && node src/pr.check.js && node src/weightUnits.check.js && node src/plateCalculator.check.js
+for check in $(git ls-files '*.check.js'); do node "$check" || break; done
 ```
 
 ## Deployment
 
-Deploys to Vercel as a static SPA. `vercel.json` rewrites every path to `index.html` so client-side routes work on refresh. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project's environment variables.
+Deploys to Vercel as a static SPA. `vercel.json` rewrites every path to `index.html` so client-side routes work on refresh. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel project's environment variables, plus `VITE_VAPID_PUBLIC_KEY` if you use creatine reminders.
 
 ## Project layout
 
@@ -148,9 +165,10 @@ src/
   logSet.js, lastSet.js, library.js
                           Supabase queries shared across pages
   index.css               Tailwind theme tokens (dark and light)
-public/                   Web app manifest and icons
+public/                   Web app manifest, icons and service worker
+supabase/                 Reminder edge function, and database changes to the original project
 ```
 
 ## Status
 
-Personal project. The Supabase schema and row-level security policies are not versioned in this repo, so a new deployment has to recreate them from the table above.
+Personal project. Most of the Supabase schema and row-level security policies are not versioned in this repo, so a new deployment has to create them from [Supabase setup](#supabase-setup).

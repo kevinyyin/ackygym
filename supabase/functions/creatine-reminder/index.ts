@@ -6,8 +6,8 @@ import { reminderDate } from './reminder.js'
 
 webpush.setVapidDetails(
   'https://github.com/kevinyyin/ackygym',
-  // Public key also lives in src/pushReminders.js.
-  'BPgb42ZFiJoPTFfXL9c5ec-cU_YoSC3Ey2xDKEnCZQibKzox8Y1GTpyqctVnO0vuBQMtuB6fQqlLhkOxY1BisFA',
+  // The app is built with the same public key, as VITE_VAPID_PUBLIC_KEY.
+  Deno.env.get('VAPID_PUBLIC_KEY')!,
   Deno.env.get('VAPID_PRIVATE_KEY')!,
 )
 

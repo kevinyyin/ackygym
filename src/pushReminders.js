@@ -1,8 +1,7 @@
 import { supabase } from './supabaseClient'
 
-// Public half of the VAPID pair; the private half is the VAPID_PRIVATE_KEY edge function secret.
-const VAPID_PUBLIC_KEY =
-  'BPgb42ZFiJoPTFfXL9c5ec-cU_YoSC3Ey2xDKEnCZQibKzox8Y1GTpyqctVnO0vuBQMtuB6fQqlLhkOxY1BisFA'
+// Has to be the same key as the edge function's VAPID_PUBLIC_KEY secret (see README).
+const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
 export const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window
 
@@ -14,6 +13,7 @@ export async function getPushSubscription() {
 
 // Must be called from a tap: iOS only allows the permission prompt on a user gesture.
 export async function enablePushReminders(userId) {
+  if (!VAPID_PUBLIC_KEY) throw new Error('Reminders aren’t set up: VITE_VAPID_PUBLIC_KEY is missing.')
   if ((await Notification.requestPermission()) !== 'granted') {
     throw new Error('Notifications are blocked — allow them for Ackygym in your phone settings.')
   }

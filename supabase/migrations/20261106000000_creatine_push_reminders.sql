@@ -20,7 +20,9 @@ create policy "users manage own push subscriptions" on public.push_subscriptions
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- <ANON_KEY> is the project's public anon key (same value as VITE_SUPABASE_ANON_KEY); it only
+-- Replace <PROJECT_REF> and <ANON_KEY> before running this. The first is the start of your
+-- project's address, <PROJECT_REF>.supabase.co. The second is the project's public anon key
+-- (same value as VITE_SUPABASE_ANON_KEY); it only
 -- satisfies the function's JWT check. Extra calls are harmless: the function sends at most one
 -- reminder per device per hour.
 select cron.schedule(
@@ -28,7 +30,7 @@ select cron.schedule(
   '0 * * * *',
   $$
   select net.http_post(
-    url := 'https://ovecnpsfpwnkcfphffqq.supabase.co/functions/v1/creatine-reminder',
+    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/creatine-reminder',
     headers := jsonb_build_object('Authorization', 'Bearer <ANON_KEY>', 'Content-Type', 'application/json'),
     body := '{}'::jsonb
   );
