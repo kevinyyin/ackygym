@@ -1,9 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Dark is the hero theme; values mirror apple.com's dark surfaces. Names
-     are the app's long-standing tokens so every existing class restyles
-     without a sweep. */
+  /* Dark is the hero theme; values mirror apple.com's dark surfaces. */
   --color-ink: #000000;
   --color-surface: #111114;
   --color-surface-2: #1c1c20;

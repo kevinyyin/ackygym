@@ -3,12 +3,10 @@ import { useEffect, useRef } from 'react'
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-// Shared by every modal — none of them previously moved focus in on open,
-// trapped Tab within the dialog, or returned focus on close, which left a
-// screen-reader or keyboard-only user with no announcement that a dialog
-// appeared and full access to the (still-tabbable) page behind it. Pair
-// with `role="dialog"`/`aria-modal="true"` on the dialog element and attach
-// the returned ref to that same element.
+// Shared by every modal: moves focus in on open, keeps Tab inside and returns focus on close, so
+// screen-reader and keyboard users notice the dialog and can't tab to the page behind it. Pair with
+// `role="dialog"`/`aria-modal="true"` on the dialog element and attach the returned ref to that
+// same element.
 export function useModalFocusTrap(active) {
   const containerRef = useRef(null)
 

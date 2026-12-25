@@ -18,9 +18,7 @@ import { FIELD, PILL } from './fieldClasses'
 
 const COLLAPSED_COUNT = 3
 
-// Shared by CalorieTracker.jsx and BodyWeightPage.jsx — both used to
-// duplicate this entire log/edit/delete/history-list block verbatim aside
-// from table/column names and weight's extra unit dimension.
+// The log form, history list and edit sheet shared by CalorieTracker.jsx and BodyWeightPage.jsx.
 function HistoryLogSection({
   profiles,
   userId,
