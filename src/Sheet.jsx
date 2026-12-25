@@ -71,8 +71,7 @@ function Sheet({ open, onClose, title, subtitle, size = 'auto', children }) {
             ref={containerRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby={title ? titleId : undefined}
-            aria-label={title ? undefined : 'Dialog'}
+            aria-labelledby={titleId}
             tabIndex={-1}
             className={`relative flex w-full max-w-md flex-col rounded-t-card bg-surface pb-[env(safe-area-inset-bottom)] text-chalk shadow-[0_-20px_60px_var(--shadow-tint)] focus:outline-none ${
               size === 'large' ? 'h-[92%]' : 'max-h-[92%]'
@@ -96,16 +95,12 @@ function Sheet({ open, onClose, title, subtitle, size = 'auto', children }) {
             >
               <div className="mx-auto h-1.5 w-10 rounded-full bg-chalk-dim/40" />
               <div className="mt-3 flex min-h-8 items-center justify-between gap-3">
-                {title ? (
-                  <div className="min-w-0">
-                    <h2 id={titleId} className="truncate text-headline">
-                      {title}
-                    </h2>
-                    {subtitle && <p className="truncate text-caption text-chalk-dim">{subtitle}</p>}
-                  </div>
-                ) : (
-                  <span />
-                )}
+                <div className="min-w-0">
+                  <h2 id={titleId} className="truncate text-headline">
+                    {title}
+                  </h2>
+                  {subtitle && <p className="truncate text-caption text-chalk-dim">{subtitle}</p>}
+                </div>
                 <button
                   type="button"
                   onClick={onClose}
