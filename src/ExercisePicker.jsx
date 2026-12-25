@@ -2,9 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { normalizeExerciseName } from './normalizeExerciseName'
 import { searchGroups } from './searchExercises'
 
-const DEFAULT_INPUT_CLASSES =
-  'w-full rounded-md border border-line bg-surface-2 px-4 py-3 font-body text-base text-chalk placeholder:text-chalk-dim focus:border-blue-500 focus:outline-none'
-
 // Stops the click that the current press turns into, and a double tap's second.
 // Later presses work as normal, and so does the keyboard (its clicks have detail 0).
 function swallowClick() {
@@ -32,9 +29,9 @@ function ExercisePicker({
   library = exercises,
   value,
   onChange,
-  placeholder = 'Search exercises',
-  emptyMessage = 'No exercises yet',
-  inputClassName = DEFAULT_INPUT_CLASSES,
+  placeholder,
+  emptyMessage,
+  inputClassName,
 }) {
   const selected = exercises.find((ex) => ex.id === Number(value))
   const [search, setSearch] = useState(selected?.name ?? '')
