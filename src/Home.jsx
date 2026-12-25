@@ -55,7 +55,7 @@ function Home({
   const [todaysSets, setTodaysSets] = useCachedState(`home:todaysSets:${today}`, [])
   const [todaysSetsLoaded, setTodaysSetsLoaded] = useCachedState(`home:todaysSetsLoaded:${today}`, false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const [setActions, setSetActions] = useState({ open: false, target: null, opens: 0 })
+  const [setActions, setSetActions] = useState({ target: null, opens: 0 })
   // Mid-routine, the general form stays folded until asked for.
   const [showOtherLog, setShowOtherLog] = useState(false)
   const [routines, setRoutines] = useCachedState('home:routines', [])
@@ -486,7 +486,7 @@ function Home({
                           isOwn={set.user_id === session.user.id}
                           selection={selection}
                           onOpen={() =>
-                            setSetActions(({ opens }) => ({ open: true, target: { set, number: i + 1 }, opens: opens + 1 }))
+                            setSetActions(({ opens }) => ({ target: { set, number: i + 1 }, opens: opens + 1 }))
                           }
                           onRepeat={(e) => handleRepeatTap(e, set)}
                           onRetry={() => handleSaveSet(set)}
@@ -520,11 +520,10 @@ function Home({
       </div>
 
       <SetActionsSheet
-        open={setActions.open}
         target={setActions.target}
         openCount={setActions.opens}
         weightUnit={weightUnit}
-        onClose={() => setSetActions((current) => ({ ...current, open: false }))}
+        onClose={() => setSetActions((current) => ({ ...current, target: null }))}
         onRepeat={handleRepeatSet}
         onEdit={handleEditSet}
         onSaveNote={handleSaveNote}

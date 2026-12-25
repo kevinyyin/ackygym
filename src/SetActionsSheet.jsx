@@ -9,13 +9,12 @@ const FIELD =
   'w-full min-w-0 rounded-field bg-surface-2 px-4 text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'
 
 // Everything you can do to one of your own sets from Today. `target` is
-// { set, number }; the caller keeps it after closing so the exit animation
-// still has something to show.
-function SetActionsSheet({ open, target, openCount, weightUnit, onClose, onRepeat, onEdit, onSaveNote, onDelete }) {
+// { set, number }, or null when closed.
+function SetActionsSheet({ target, openCount, weightUnit, onClose, onRepeat, onEdit, onSaveNote, onDelete }) {
   const set = target?.set
   return (
     <Sheet
-      open={open}
+      open={target !== null}
       onClose={onClose}
       title={set && formatSet(set, weightUnit)}
       subtitle={set && `${set.exercises.name}, set ${target.number}`}
