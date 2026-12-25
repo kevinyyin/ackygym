@@ -3,7 +3,7 @@ import Card from './Card'
 import SegmentedControl from './SegmentedControl'
 import { roundWeight, toDisplayWeight, toStorageWeightKg, convertWeightInput } from './weightUnits'
 import {
-  calculateCalorieTargets,
+  targetsFromProfile,
   ACTIVITY_LEVELS,
   MIN_LOSE_KCAL,
   cmToIn,
@@ -75,14 +75,7 @@ function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
 
   const heightUnit = unit === 'kg' ? 'cm' : 'in'
 
-  const weightKg = toStorageWeightKg(weight, unit)
-  const heightCm = heightUnit === 'cm' ? Number(height) : inToCm(Number(height))
-  const ageNum = Number(age)
-
-  const canCalculate = weightKg > 0 && heightCm > 0 && ageNum > 0
-  const result = canCalculate
-    ? calculateCalorieTargets({ weightKg, heightCm, age: ageNum, sex, activityLevel, goal })
-    : null
+  const result = targetsFromProfile({ height, heightUnit, age, sex, activityLevel, goal }, toStorageWeightKg(weight, unit))
 
   const inputClasses =
     'h-11 w-full min-w-0 rounded-field bg-surface-2 px-4 text-base text-chalk placeholder:text-chalk-dim focus:ring-2 focus:ring-blue-500 focus:outline-none'

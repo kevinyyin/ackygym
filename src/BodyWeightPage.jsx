@@ -3,7 +3,7 @@ import Card from './Card'
 import { formatDate, formatRecentDate, getTodayDateString } from './dateUtils'
 import { roundWeight, toDisplayWeight, toStorageWeightKg } from './weightUnits'
 import CalorieCalculator from './CalorieCalculator'
-import { calculateCalorieTargets, inToCm, loadStoredProfile } from './calorieMath'
+import { loadStoredProfile, targetsFromProfile } from './calorieMath'
 import TrendChart from './TrendChart'
 import CalorieTracker from './CalorieTracker'
 import HistoryLogSection from './HistoryLogSection'
@@ -43,27 +43,9 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
   // The calculator saves its inputs to localStorage, which can't re-render this
   // page by itself; this does, so the target below follows what's typed.
   const [, rereadProfile] = useReducer((n) => n + 1, 0)
-  let calorieTarget = null
-  if (latestOwnEntry) {
-    const stored = loadStoredProfile(userId)
-    const storedHeightUnit = stored.heightUnit ?? (unit === 'kg' ? 'cm' : 'in')
-    const heightCm = stored.height
-      ? storedHeightUnit === 'cm'
-        ? Number(stored.height)
-        : inToCm(Number(stored.height))
-      : NaN
-    const ageNum = Number(stored.age)
-    if (heightCm > 0 && ageNum > 0) {
-      calorieTarget = calculateCalorieTargets({
-        weightKg: latestOwnEntry.weight_kg,
-        heightCm,
-        age: ageNum,
-        sex: stored.sex ?? 'female',
-        activityLevel: stored.activityLevel ?? 'sedentary',
-        goal: stored.goal ?? 'maintain',
-      }).target
-    }
-  }
+  // Profiles saved by older versions have no heightUnit.
+  const profile = { heightUnit: unit === 'kg' ? 'cm' : 'in', ...loadStoredProfile(userId) }
+  const calorieTarget = targetsFromProfile(profile, latestOwnEntry?.weight_kg)?.target ?? null
 
   return (
     <div className="flex flex-col gap-4">

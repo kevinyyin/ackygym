@@ -37,6 +37,13 @@ export function loadStoredProfile(userId) {
   }
 }
 
+// Null until the weight, height and age are all filled in.
+export function targetsFromProfile({ height, heightUnit, age, ...choices }, weightKg) {
+  const heightCm = heightUnit === 'cm' ? Number(height) : inToCm(Number(height))
+  if (!(weightKg > 0 && heightCm > 0 && Number(age) > 0)) return null
+  return calculateCalorieTargets({ weightKg, heightCm, age: Number(age), ...choices })
+}
+
 export function calculateCalorieTargets({ weightKg, heightCm, age, sex, activityLevel, goal }) {
   const bmr = calculateBMR({ weightKg, heightCm, age, sex })
   const activity = ACTIVITY_LEVELS.find((a) => a.value === activityLevel) ?? ACTIVITY_LEVELS[0]
