@@ -47,21 +47,11 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
     // for this secondary step.
     if (catalogError) return
 
-    const catalogMuscles = muscleRows.map((m) => ({ muscle: m.muscle, role: m.role }))
-    if (catalogMuscles.length > 0) {
+    if (muscleRows.length > 0) {
       await supabase.from('exercise_catalog_muscles').insert(
-        catalogMuscles.map((m) => ({ catalog_id: catalogInserted.id, ...m }))
+        muscleRows.map((m) => ({ catalog_id: catalogInserted.id, muscle: m.muscle, role: m.role }))
       )
     }
-
-    setCatalog((current) => [
-      ...(current ?? []),
-      {
-        id: catalogInserted.id,
-        name: trimmedName,
-        exercise_catalog_muscles: catalogMuscles,
-      },
-    ])
   }
 
   const { matches, isClose } = searchExercises(catalog ?? [], name)
