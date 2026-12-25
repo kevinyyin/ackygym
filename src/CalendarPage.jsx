@@ -163,7 +163,7 @@ function ContributionGraph({ weeks, monthLabels, onWeekClick }) {
   // last year's data, which is never what someone opens this page to check.
   useEffect(() => {
     const el = scrollRef.current
-    if (el) el.scrollLeft = el.scrollWidth
+    el.scrollLeft = el.scrollWidth
   }, [])
 
   return (
