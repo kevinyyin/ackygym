@@ -16,7 +16,7 @@ function WaterBottle({ progress, className }) {
   const fillY = FILL_BOTTOM - progress * (FILL_BOTTOM - FILL_TOP)
 
   return (
-    <svg viewBox="0 0 100 172" className={className} role="img" aria-hidden="true">
+    <svg viewBox="0 0 100 172" className={className} aria-hidden="true">
       <defs>
         <clipPath id={clipId}>
           <path d={BOTTLE_PATH} />
