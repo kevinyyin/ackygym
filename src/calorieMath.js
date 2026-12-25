@@ -6,7 +6,7 @@ export const ACTIVITY_LEVELS = [
   { value: 'very_active', label: 'Very active', hint: 'hard exercise daily', multiplier: 1.9 },
 ]
 
-export const GOAL_ADJUSTMENT_KCAL = 500
+const GOAL_ADJUSTMENT_KCAL = 500
 // The lowest target shown for losing weight; less than this needs a doctor.
 export const MIN_LOSE_KCAL = 1200
 
@@ -19,7 +19,7 @@ export function inToCm(inches) {
 }
 
 // Mifflin-St Jeor equation.
-export function calculateBMR({ weightKg, heightCm, age, sex }) {
+function calculateBMR({ weightKg, heightCm, age, sex }) {
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age
   return sex === 'male' ? base + 5 : base - 161
 }

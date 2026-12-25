@@ -3,7 +3,7 @@ import { sortMuscleGroups } from './muscleGroupOrder.js'
 
 // An exercise's group for display purposes: its primary muscle (falling back
 // to secondary), matching the convention used elsewhere (see LiftsPage.jsx).
-export function primaryMuscleGroup(exercise) {
+function primaryMuscleGroup(exercise) {
   const muscles = exercise.exercise_muscles || []
   for (const role of ['primary', 'secondary']) {
     const candidates = muscles

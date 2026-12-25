@@ -1,4 +1,4 @@
-export const MUSCLE_GROUP_ORDER = [
+const MUSCLE_GROUP_ORDER = [
   'chest',
   'back',
   'lats',

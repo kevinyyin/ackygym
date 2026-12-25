@@ -1,6 +1,6 @@
 // Local hours (inclusive) during which an unchecked creatine box gets a push.
-export const FIRST_HOUR = 10
-export const LAST_HOUR = 23
+const FIRST_HOUR = 10
+const LAST_HOUR = 23
 
 // Cron runs hourly; anything sent within this window counts as "already nagged this hour",
 // which also makes stray/duplicate invocations harmless.
