@@ -6,9 +6,7 @@ import { fetchExercises, fetchRoutines } from './library'
 import { useLoadRetry } from './useLoadRetry'
 import LoadError from './LoadError'
 
-// Routine management, split out of Home so that page can stay focused on
-// today's status/logging. The exercise library itself lives on the
-// Exercises segment (LiftsPage).
+// Routine management. The exercise library lives on the Exercises segment (LiftsPage).
 // `onRetrySchedule` is given when the schedule failed to load.
 function RoutinesPage({
   session,
