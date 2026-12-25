@@ -372,7 +372,7 @@ function App() {
                 transition={{ ...smooth, opacity: { duration: 0.18 } }}
               >
                 <Suspense fallback={null}>
-                  <Routes location={location}>
+                  <Routes>
                     <Route
                       path="/"
                       element={
