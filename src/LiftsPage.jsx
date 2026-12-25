@@ -212,7 +212,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
   useEffect(() => {
     async function fetchBestSets() {
       const { data, error } = await fetchAll(() =>
-        supabase.from('sets').select('id, user_id, exercise_id, weight, reps, workouts!inner(date)')
+        supabase.from('sets').select('user_id, exercise_id, weight, reps, workouts!inner(date)')
       )
 
       if (error) {

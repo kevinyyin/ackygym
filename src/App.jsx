@@ -235,7 +235,7 @@ function App() {
     async function fetchSchedule() {
       const { data, error } = await supabase
         .from('schedule')
-        .select('id, user_id, day_of_week, routine_id, routines(name)')
+        .select('user_id, day_of_week, routine_id, routines(name)')
 
       if (error) {
         handleError(error.message)

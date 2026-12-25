@@ -290,7 +290,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
     async function fetchSchedule() {
       const { data, error } = await supabase
         .from('schedule')
-        .select('user_id, day_of_week, routine_id, routines(routine_exercises(exercise_id))')
+        .select('user_id, day_of_week, routines(routine_exercises(exercise_id))')
 
       if (error) {
         onError(error.message)
@@ -319,7 +319,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
       const { data, error } = await fetchAll(() =>
         supabase
           .from('sets')
-          .select('id, user_id, exercise_id, workouts!inner(date)')
+          .select('user_id, exercise_id, workouts!inner(date)')
           .gte('workouts.date', toDateString(start))
       )
 

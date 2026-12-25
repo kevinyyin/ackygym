@@ -64,7 +64,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
     async function fetchPhotos() {
       const { data, error } = await supabase
         .from('progress_photos')
-        .select('id, user_id, path, date, created_at, shared')
+        .select('id, user_id, path, date, shared')
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
 

@@ -55,7 +55,7 @@ function MuscleVolume({ userId, setsVersion, onError }) {
 
       const { data, error } = await supabase
         .from('sets')
-        .select('id, workouts!inner(date), exercises(exercise_muscles(muscle, role, muscle_groups(label)))')
+        .select('workouts!inner(date), exercises(exercise_muscles(muscle, role, muscle_groups(label)))')
         .eq('user_id', userId)
         .gte('workouts.date', cutoff)
 
