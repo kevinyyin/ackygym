@@ -106,7 +106,7 @@ assert.deepEqual(
   'with nothing typed, the usual muscle order'
 )
 assert.equal(top(grouped, 'lat p'), 'Wide-Grip Lat Pulldown')
-assert.equal(top(grouped, 'hip abductoin'), 'Hip Abduction')
+assert.equal(top(grouped, 'hip abductoin', grouped), 'Hip Abduction')
 assert.equal(
   top(grouped, 'hip adduction', [...grouped, withMuscle('Hip Adduction', 'adductors')]),
   undefined,

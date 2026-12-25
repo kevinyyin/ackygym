@@ -95,7 +95,7 @@ export function searchExercises(items, query) {
 // The picker's list: by muscle, the best match's group on top. `library` is
 // every exercise when `exercises` is only some of them: one spelled right but
 // missing from the list must not offer a look-alike.
-export function searchGroups(exercises, query, library = exercises) {
+export function searchGroups(exercises, query, library) {
   const { matches, isClose } = searchExercises(exercises, query)
   if (isClose) {
     return searchExercises(library, query).isClose ? [{ key: 'close', label: 'Closest matches', items: matches }] : []
