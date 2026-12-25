@@ -21,7 +21,8 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
   const [entries, setEntries] = useCachedState('bodyWeight:entries', [])
   const [entriesLoaded, setEntriesLoaded] = useCachedState('bodyWeight:entriesLoaded', false)
 
-  const [latestOwnEntry, previousOwnEntry] = entries.filter((entry) => entry.user_id === userId)
+  const ownEntries = entries.filter((entry) => entry.user_id === userId)
+  const [latestOwnEntry, previousOwnEntry] = ownEntries
   const summary = !entriesLoaded
     ? '\u00a0'
     : latestOwnEntry
@@ -34,8 +35,7 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
       : 'Nothing logged yet'
   // Last 30 entries, oldest first (entries arrive newest first). The full
   // history chart is still a tap on your name in the History list.
-  const ownTrend = entries
-    .filter((entry) => entry.user_id === userId)
+  const ownTrend = ownEntries
     .slice(0, 30)
     .reverse()
     .map((entry) => ({ date: formatDate(entry.date), value: toDisplayWeight(entry.weight_kg, unit) }))
