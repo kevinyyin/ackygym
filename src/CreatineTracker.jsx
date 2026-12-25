@@ -64,42 +64,31 @@ function CreatineTracker({ session, onError }) {
     }
   }
 
-  if (!loaded) {
-    return (
-      <button
-        type="button"
-        onClick={retry}
-        disabled={!failed}
-        className="flex flex-col justify-center gap-0.5 rounded-card bg-surface p-4 text-left active:bg-surface-2"
-      >
-        <span className="text-base font-medium text-chalk">Creatine</span>
-        <span className="text-caption text-chalk-dim">
-          {failed ? (
-            <>
-              Couldn’t load. <span className="text-blue-400">Try again</span>
-            </>
-          ) : (
-            'Loading…'
-          )}
-        </span>
-        <span aria-hidden="true" className="mt-2 h-1 w-full rounded-full bg-surface-2" />
-      </button>
-    )
-  }
-
   // Laid out like the Water tile beside it on Today; the whole tile is the checkbox.
   return (
     <button
       type="button"
-      role="checkbox"
-      aria-checked={taken}
-      onClick={handleToggle}
+      role={loaded ? 'checkbox' : undefined}
+      aria-checked={loaded ? taken : undefined}
+      onClick={loaded ? handleToggle : retry}
+      disabled={!loaded && !failed}
       className="flex flex-col justify-center gap-0.5 rounded-card bg-surface p-4 text-left active:bg-surface-2"
     >
       <span className="text-base font-medium text-chalk">Creatine</span>
-      <span className="text-caption text-chalk-dim">{taken ? 'Taken today' : 'Not yet today'}</span>
+      <span className="text-caption text-chalk-dim">
+        {loaded ? (
+          taken ? 'Taken today' : 'Not yet today'
+        ) : failed ? (
+          <>
+            Couldn’t load. <span className="text-blue-400">Try again</span>
+          </>
+        ) : (
+          'Loading…'
+        )}
+      </span>
       <span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-surface-2">
-        <span className={`block h-full rounded-full bg-blue-500 transition-[width] ${taken ? 'w-full' : 'w-0'}`} />
+        {/* Only once loaded, or a day already taken would animate from empty. */}
+        {loaded && <span className={`block h-full rounded-full bg-blue-500 transition-[width] ${taken ? 'w-full' : 'w-0'}`} />}
       </span>
     </button>
   )
