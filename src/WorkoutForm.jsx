@@ -245,7 +245,7 @@ function WorkoutForm({
 
       <PlateCalculatorModal
         open={showCalculator}
-        initialWeight={Number(weight) || 0}
+        initialWeight={Number(weight)}
         unit={weightUnit}
         onClose={() => setShowCalculator(false)}
       />

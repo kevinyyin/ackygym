@@ -313,7 +313,7 @@ function ActiveRoutine({ routine, userId, weightUnit, ownSets, onExit, onLogSet 
 
       <PlateCalculatorModal
         open={showCalculator}
-        initialWeight={Number(focused?.weight) || 0}
+        initialWeight={Number(focused.weight)}
         unit={weightUnit}
         onClose={() => setShowCalculator(false)}
       />

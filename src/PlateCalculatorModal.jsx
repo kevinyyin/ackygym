@@ -31,8 +31,8 @@ function PlateCalculatorModal({ open, initialWeight, unit, onClose }) {
     if (open) setWeight(String(initialWeight || ''))
   }
 
-  const targetWeight = Number(weight) || 0
-  const bar = Number(bars[unit]) || 0
+  const targetWeight = Number(weight)
+  const bar = Number(bars[unit])
   const { platesPerSide, achievedWeight, exact } = calculatePlates(targetWeight, bar, STANDARD_SETUP[unit].plates)
 
   const leftSide = [...platesPerSide].reverse()

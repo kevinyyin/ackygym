@@ -75,7 +75,7 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
     const { error } = await recomputeIsPr(userId, exerciseId)
     if (error) onError(error.message)
     setRefreshKey((k) => k + 1)
-    onChanged?.()
+    onChanged()
     return true
   }
 
