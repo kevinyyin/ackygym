@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePersistedState } from './usePersistedState'
 
+const BEEP_SECONDS = 0.15
+
 function beep(ctx, startTime) {
   const oscillator = ctx.createOscillator()
   const gainNode = ctx.createGain()
   oscillator.frequency.value = 880
   gainNode.gain.setValueAtTime(0.0001, startTime)
   gainNode.gain.exponentialRampToValueAtTime(0.3, startTime + 0.01)
-  gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.15)
+  gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + BEEP_SECONDS)
   oscillator.connect(gainNode)
   gainNode.connect(ctx.destination)
   oscillator.start(startTime)
-  oscillator.stop(startTime + 0.15)
+  oscillator.stop(startTime + BEEP_SECONDS)
 }
 
 function playAlert(ctx) {
@@ -19,10 +21,9 @@ function playAlert(ctx) {
   if (!ctx) return
 
   const beepCount = 3
-  const beepDuration = 0.15
   const gap = 0.15
   for (let i = 0; i < beepCount; i++) {
-    beep(ctx, ctx.currentTime + i * (beepDuration + gap))
+    beep(ctx, ctx.currentTime + i * (BEEP_SECONDS + gap))
   }
 }
 
