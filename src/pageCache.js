@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 const cache = new Map()
 
 export function cacheRead(key, initial) {
-  return cache.has(key) ? { hit: true, value: cache.get(key) } : { hit: false, value: initial }
+  return cache.has(key) ? cache.get(key) : initial
 }
 
 export function cacheWrite(key, value) {
@@ -24,7 +24,7 @@ export function clearPageCache() {
 }
 
 export function useCachedState(key, initial) {
-  const [value, setValue] = useState(() => cacheRead(key, initial).value)
+  const [value, setValue] = useState(() => cacheRead(key, initial))
 
   // Written from an effect, not inside the setter: a fetch that resolves
   // after its page unmounted (e.g. after sign-out cleared the cache) must not
