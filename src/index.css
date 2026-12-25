@@ -184,7 +184,6 @@ html[data-theme="light"] {
      shell every frame). #app-shell is App.jsx's viewport-sized root, so scaling it
      doesn't disturb any fixed-position children. */
   #app-shell {
-    transform-origin: 50% 50%;
     /* Transform only, on its own layer: animating border-radius under
        overflow:hidden repainted the whole shell (and re-ran both blurred
        bars' backdrop-filter) every frame. The radius now snaps. */
