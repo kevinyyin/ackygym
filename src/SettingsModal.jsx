@@ -12,6 +12,7 @@ import ConfirmDeleteButton from './ConfirmDeleteButton'
 import Switch from './Switch'
 import { REST_PRESETS } from './useRestTimer'
 import { commitAll } from './useDeferredDelete'
+import { withTimeLimit } from './timeLimit'
 
 const WATER_MODES = [
   { key: 'volume', label: 'Volume' },
@@ -106,10 +107,7 @@ function SettingsModal({
   // This device only: the default scope signs out your other devices too.
   async function handleSignOut() {
     onError('')
-    await Promise.race([
-      Promise.all([commitAll(), disablePushReminders().catch(() => {})]),
-      new Promise((resolve) => setTimeout(resolve, 3000)),
-    ])
+    await withTimeLimit(() => Promise.all([commitAll(), disablePushReminders().catch(() => {})]), 3000)
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     // Signed out all the same if only the server couldn't be told.
     if (error && hasStoredLogin()) onError(error.message)
