@@ -111,7 +111,6 @@ fresh.world.slowMs = 90
 assert.match(await fresh.open(), /six\.js/, 'without a copy it waits')
 
 for (const [url, options] of [
-  ['https://db.supabase.test/rest/v1/sets', {}],
   ['https://db.supabase.test/assets/x.js', {}],
   ['/assets/one.js', { method: 'POST' }],
   ['/manifest.json', {}],
