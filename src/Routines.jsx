@@ -562,7 +562,6 @@ function Routines({
   const plannedSchedule = [
     ...schedule.filter((s) => s.user_id !== userId || !(s.day_of_week in planned)),
     ...Object.entries(planned).map(([day, routineId]) => ({
-      ...schedule.find((s) => s.user_id === userId && s.day_of_week === Number(day)),
       user_id: userId,
       day_of_week: Number(day),
       routine_id: routineId,
