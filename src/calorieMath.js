@@ -1,3 +1,5 @@
+import { readStored } from './storage.js'
+
 export const ACTIVITY_LEVELS = [
   { value: 'sedentary', label: 'Sedentary', hint: 'little or no exercise', multiplier: 1.2 },
   { value: 'light', label: 'Light', hint: 'exercise 1-3 days/week', multiplier: 1.375 },
@@ -30,7 +32,7 @@ export function getProfileStorageKey(userId) {
 
 export function loadStoredProfile(userId) {
   try {
-    const raw = localStorage.getItem(getProfileStorageKey(userId))
+    const raw = readStored(getProfileStorageKey(userId))
     return raw ? JSON.parse(raw) : {}
   } catch {
     return {}

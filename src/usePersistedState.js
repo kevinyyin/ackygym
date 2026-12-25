@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readStored, writeStored } from './storage'
 
 // useState that survives reloads. Strings are stored raw and everything else
 // as JSON — the formats these keys have always used, so saved preferences
@@ -8,7 +9,7 @@ import { useEffect, useState } from 'react'
 export function usePersistedState(key, initial, isValid = () => true) {
   const [value, setValue] = useState(() => {
     try {
-      const raw = localStorage.getItem(key)
+      const raw = readStored(key)
       if (raw === null) return initial
       const stored = typeof initial === 'string' ? raw : JSON.parse(raw)
       if (typeof stored !== typeof initial || !isValid(stored)) return initial
@@ -19,7 +20,7 @@ export function usePersistedState(key, initial, isValid = () => true) {
   })
 
   useEffect(() => {
-    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
+    writeStored(key, typeof value === 'string' ? value : JSON.stringify(value))
   }, [key, value])
 
   return [value, setValue]

@@ -12,6 +12,7 @@ import {
   loadStoredProfile,
 } from './calorieMath'
 import { FIELD } from './fieldClasses'
+import { writeStored } from './storage'
 
 const GOAL_SEGMENTS = [
   { key: 'lose', label: 'Lose' },
@@ -67,7 +68,7 @@ function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
   }
 
   useEffect(() => {
-    localStorage.setItem(
+    writeStored(
       getProfileStorageKey(userId),
       JSON.stringify({ height, age, sex, activityLevel, goal, heightUnit: unit === 'kg' ? 'cm' : 'in' })
     )

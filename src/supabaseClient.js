@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { readStored, removeStored, writeStored } from './storage'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -15,8 +16,11 @@ function send(url, options) {
   return fetch(url, options?.method === 'DELETE' ? { ...options, keepalive: true } : options)
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, { global: { fetch: send } })
+// Left to itself, supabase-js ignores a saved login when storage is full.
+const storage = { getItem: readStored, setItem: writeStored, removeItem: removeStored }
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, { global: { fetch: send }, auth: { storage } })
 
 // Still there when a login couldn't be renewed for lack of a connection; gone
 // after signing out or once the server has rejected it.
-export const hasStoredLogin = () => localStorage.getItem(supabase.auth.storageKey) !== null
+export const hasStoredLogin = () => readStored(supabase.auth.storageKey) !== null
