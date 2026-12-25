@@ -131,7 +131,7 @@ function WorkoutForm({
     // Values stay put: the next set is usually the same weight and reps.
     onLogSet({
       exerciseId: Number(selectedExerciseId),
-      exerciseName: exercise?.name ?? '',
+      exerciseName: exercise.name,
       weight: weightKg,
       reps: Number(reps),
     })
