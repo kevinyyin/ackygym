@@ -11,20 +11,18 @@ function HistoryChartModal({ group, getValue, formatTooltip, referenceValue, onC
 
   return (
     <Sheet open={!!group} onClose={onClose} title={group?.name}>
-      {group && (
-        <div className="mt-4">
-          {chartData.length === 1 ? (
-            <p className="text-[15px] text-chalk-dim">Log another entry to see a trend.</p>
-          ) : (
-            <TrendChart
-              className="h-56 w-full"
-              data={chartData}
-              formatTooltip={formatTooltip}
-              referenceValue={referenceValue}
-            />
-          )}
-        </div>
-      )}
+      <div className="mt-4">
+        {chartData.length === 1 ? (
+          <p className="text-[15px] text-chalk-dim">Log another entry to see a trend.</p>
+        ) : (
+          <TrendChart
+            className="h-56 w-full"
+            data={chartData}
+            formatTooltip={formatTooltip}
+            referenceValue={referenceValue}
+          />
+        )}
+      </div>
     </Sheet>
   )
 }
