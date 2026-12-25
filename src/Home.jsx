@@ -253,9 +253,6 @@ function Home({
           setRefreshKey((key) => key + 1)
           return false
         }
-        // Dropped locally before the refetch so the rows can't reappear in
-        // the gap between the delete landing and fresh data arriving.
-        setTodaysSets((current) => current.filter((s) => !ids.includes(s.id)))
         // Deleting a PR hands the trophy to the next-best set.
         const results = await Promise.all([...exerciseIds].map((id) => recomputeIsPr(session.user.id, id)))
         const prError = results.find((r) => r.error)?.error
