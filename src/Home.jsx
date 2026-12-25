@@ -25,6 +25,7 @@ import { fetchExercises, fetchRoutines } from './library'
 import { useLoadRetry } from './useLoadRetry'
 import { useReopenCount } from './useReopenCount'
 import LoadError from './LoadError'
+import { PILL } from './fieldClasses'
 
 const TODAYS_SETS_COLLAPSED_COUNT = 8
 // String ids are rows not confirmed by the server yet (see unsavedSets.js).
@@ -346,7 +347,7 @@ function Home({
               type="button"
               onClick={() => onActiveRoutineChange(suggestedRoutine)}
               aria-label={`Start ${suggestedRoutine.name}`}
-              className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-base font-semibold text-onblue active:bg-blue-600"
+              className={`${PILL} text-base`}
             >
               Start
             </button>

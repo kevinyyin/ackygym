@@ -5,7 +5,7 @@ import MuscleTags from './MuscleTags'
 import MusclePicker from './MusclePicker'
 import MuscleBodyMap from './MuscleBodyMap'
 import ExerciseProgression from './ExerciseProgression'
-import { FIELD } from './fieldClasses'
+import { FIELD, PILL } from './fieldClasses'
 
 // Keyed by exercise id, so an open edit never carries over to the next exercise.
 function ExerciseHeader({ exercise, onEdit, onError }) {
@@ -57,7 +57,7 @@ function ExerciseHeader({ exercise, onEdit, onError }) {
         <button
           type="submit"
           disabled={saving || !name.trim()}
-          className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
+          className={`${PILL} text-[15px]`}
         >
           {saving ? 'Saving…' : 'Save'}
         </button>

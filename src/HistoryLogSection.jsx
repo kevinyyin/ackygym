@@ -14,7 +14,7 @@ import HistoryChartModal from './HistoryChartModal'
 import { useLoadRetry } from './useLoadRetry'
 import { fetchAll } from './fetchAll'
 import LoadError from './LoadError'
-import { FIELD } from './fieldClasses'
+import { FIELD, PILL } from './fieldClasses'
 
 const COLLAPSED_COUNT = 3
 
@@ -208,7 +208,7 @@ function HistoryLogSection({
             <button
               type="submit"
               disabled={submitting}
-              className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
+              className={`${PILL} text-[15px]`}
             >
               {submitting ? 'Saving…' : 'Add'}
             </button>

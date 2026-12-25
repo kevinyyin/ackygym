@@ -8,6 +8,7 @@ import TrendChart from './TrendChart'
 import CalorieTracker from './CalorieTracker'
 import HistoryLogSection from './HistoryLogSection'
 import { useCachedState } from './pageCache'
+import { PILL } from './fieldClasses'
 
 // Compares the rounded numbers on screen, so the change always adds up.
 function describeChange(latest, previous, unit) {
@@ -78,7 +79,7 @@ function BodyWeightPage({ profiles, userId, onError, showCalorieTracker, showCal
                 type="button"
                 onClick={openLog}
                 aria-haspopup="dialog"
-                className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-base font-semibold text-onblue active:bg-blue-600"
+                className={`${PILL} text-base`}
               >
                 Log weight
               </button>

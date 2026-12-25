@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 import { normalizeExerciseName } from './normalizeExerciseName'
 import { searchExercises } from './searchExercises'
 import MusclePicker from './MusclePicker'
-import { FIELD } from './fieldClasses'
+import { FIELD, PILL } from './fieldClasses'
 
 function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
   const [name, setName] = useState('')
@@ -177,7 +177,7 @@ function AddExerciseForm({ exercises, showMuscleGroups, onAdded, onError }) {
         <button
           type="submit"
           disabled={submitting || !name.trim()}
-          className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
+          className={`${PILL} text-[15px]`}
         >
           {submitting ? 'Adding…' : 'Add'}
         </button>
