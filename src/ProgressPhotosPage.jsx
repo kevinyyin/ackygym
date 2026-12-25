@@ -159,13 +159,16 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
       return
     }
 
-    const { error: insertError } = await supabase
+    const { error: insertError, status } = await supabase
       .from('progress_photos')
       .insert({ user_id: userId, path, date: getTodayDateString() })
 
     if (insertError) {
       onError(insertError.message)
-      await supabase.storage.from(BUCKET).remove([path])
+      // Only a refusal (4xx) proves there is no row. When the reply was lost the
+      // photo may be saved after all, so its file stays and the refetch shows it.
+      if (status >= 400 && status < 500) await supabase.storage.from(BUCKET).remove([path])
+      else setRefreshKey((k) => k + 1)
       setUploading(false)
       return
     }
