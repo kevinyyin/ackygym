@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import Card from './Card'
 import Button from './Button'
 import SegmentedControl from './SegmentedControl'
 import { REST_PRESETS, formatTime, useRemaining } from './useRestTimer'
@@ -70,12 +69,12 @@ function TimerPanel({ timer }) {
         </button>
       </form>
 
-      <Card
-        className={`flex flex-col items-center gap-1 border-0 bg-transparent py-4 transition ${
+      <div
+        className={`flex flex-col items-center py-4 transition ${
           isFinished ? 'motion-safe:animate-pulse' : ''
         }`}
       >
-        <div className="relative flex h-64 w-64 items-center justify-center">
+        <div className="relative h-64 w-64">
           <svg viewBox="0 0 200 200" className="h-full w-full">
             {DIAL_TICKS.map((t, i) => (
               <line
@@ -128,7 +127,7 @@ function TimerPanel({ timer }) {
             </p>
           </div>
         </div>
-      </Card>
+      </div>
 
       <div className="grid grid-cols-3 gap-2">
         <Button onClick={timer.start} disabled={status === 'running'}>
