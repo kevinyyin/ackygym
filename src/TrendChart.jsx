@@ -52,8 +52,8 @@ function TrendChart({ data, formatTooltip, referenceValue, minimal = false, clas
             strokeWidth={2}
             dot={
               minimal
-                ? ({ key, cx, cy, index }) =>
-                    index === lastIndex ? <circle key={key} cx={cx} cy={cy} r={4.5} fill="var(--color-blue-500)" /> : <g key={key} />
+                ? ({ cx, cy, index }) =>
+                    index === lastIndex ? <circle cx={cx} cy={cy} r={4.5} fill="var(--color-blue-500)" /> : null
                 : { r: 3, fill: 'var(--color-blue-500)' }
             }
             activeDot={{ r: 5 }}
