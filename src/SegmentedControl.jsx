@@ -14,7 +14,7 @@ function SegmentedControl({ segments, value, onChange, layoutId }) {
     />
   )
   const segmentClass = (active) =>
-    `relative flex h-9 flex-1 items-center justify-center rounded-full text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] ${
+    `relative flex h-9 flex-1 items-center justify-center rounded-full text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-1 ${
       active ? 'text-chalk' : 'text-chalk-dim'
     }`
 
