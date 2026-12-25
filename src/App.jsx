@@ -105,9 +105,6 @@ function App() {
   const [waterSettings, setWaterSettings] = usePersistedState('gym-tracker:water-settings', DEFAULT_WATER_SETTINGS)
   const [weightUnit, setWeightUnit] = usePersistedState('gym-tracker:weight-unit', 'kg', (u) => u === 'kg' || u === 'lb')
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
-  // Lifted out of Home so a started routine survives switching tabs — Home
-  // unmounts on route change, which would otherwise wipe this like any other
-  // component-local state.
   // Persisted because iOS kills the home-screen app between sets.
   const [activeSession, setActiveSession] = usePersistedState('gym-tracker:active-routine', {
     startedAt: 0,
