@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import Sheet from './Sheet'
-import { displayName } from './displayName'
+import { groupByUser } from './groupByUser'
 import { getTodayDateString } from './dateUtils'
 import WaterBottle from './WaterBottle'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
@@ -14,6 +14,7 @@ import LoadError from './LoadError'
 const QUICK_ADD_ML = [250, 500, 750]
 // String ids are optimistic entries still saving (see handleAdd).
 const isSaving = (log) => typeof log.id === 'string'
+const sumMl = (rows) => rows.reduce((sum, log) => sum + Number(log.amount_ml), 0)
 const QUICK_ADD_BOTTLE_FRACTIONS = [
   { fraction: 0.5, label: '+½' },
   { fraction: 1, label: '+1' },
@@ -133,27 +134,14 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     return remove(ownLogs, supabase.from('water_logs').delete().eq('user_id', session.user.id).eq('date', today))
   }
 
-  const profileByUserId = Object.fromEntries(profiles.map((p) => [p.id, p]))
-
-  const totalsByUserId = new Map()
-  for (const log of logs) {
-    totalsByUserId.set(
-      log.user_id,
-      (totalsByUserId.get(log.user_id) || 0) + Number(log.amount_ml)
-    )
-  }
-
-  const ownTotalMl = totalsByUserId.get(session.user.id) || 0
+  const ownTotalMl = sumMl(ownLogs)
   const ownProgress = Math.min(ownTotalMl / goalMl, 1)
 
-  const otherTotals = [...totalsByUserId.entries()]
-    .filter(([userId]) => userId !== session.user.id)
-    .map(([userId, totalMl]) => ({
-      userId,
-      name: profileByUserId[userId] ? displayName(profileByUserId[userId]) : '…',
-      totalMl,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const otherTotals = groupByUser(
+    logs.filter((log) => log.user_id !== session.user.id),
+    profiles,
+    session.user.id
+  ).map(({ userId, name, items }) => ({ userId, name, totalMl: sumMl(items) }))
 
   const quickAdds = isBottles
     ? QUICK_ADD_BOTTLE_FRACTIONS.map(({ fraction, label }) => ({ key: fraction, ml: Math.round(bottleSizeMl * fraction), label }))
