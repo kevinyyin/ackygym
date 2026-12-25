@@ -67,7 +67,7 @@ function SetsHistoryPage({ userId, weightUnit, onError }) {
       // Newest day first, sets within a day in the order they were logged.
       // Sorted client-side — `.order(col, { foreignTable })` is a no-op on this
       // project's PostgREST version, see lastSet.js.
-      setResults([...data].sort((a, b) => (a.workouts.date === b.workouts.date ? a.id - b.id : byDateThenId(b, a))))
+      setResults(data.sort((a, b) => (a.workouts.date === b.workouts.date ? a.id - b.id : byDateThenId(b, a))))
     }
 
     fetchResults()
