@@ -4,7 +4,6 @@ import { usePersistedState } from './usePersistedState'
 function beep(ctx, startTime) {
   const oscillator = ctx.createOscillator()
   const gainNode = ctx.createGain()
-  oscillator.type = 'sine'
   oscillator.frequency.value = 880
   gainNode.gain.setValueAtTime(0.0001, startTime)
   gainNode.gain.exponentialRampToValueAtTime(0.3, startTime + 0.01)
