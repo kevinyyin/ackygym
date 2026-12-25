@@ -52,8 +52,7 @@ function HistoryLogSection({
   // An add that reported an error may have been saved all the same: { date, value, total }.
   const unsureAddRef = useRef(null)
   const [logOpen, setLogOpen] = useState(false)
-  // The entry is kept after closing so the exit animation still shows it.
-  const [editing, setEditing] = useState({ open: false, entry: null })
+  const [editing, setEditing] = useState(null)
   const [draftValue, setDraftValue] = useState('')
   const [expandedUserId, setExpandedUserId] = useState(null)
   const [dateFilter, setDateFilter] = useState('')
@@ -147,17 +146,17 @@ function HistoryLogSection({
   }
 
   function startEdit(entry) {
-    setEditing({ open: true, entry })
+    setEditing(entry)
     setDraftValue(String(formatValue(entry[valueColumn])))
   }
 
   function closeEdit() {
-    setEditing((current) => ({ ...current, open: false }))
+    setEditing(null)
   }
 
   async function saveEdit(e) {
     e.preventDefault()
-    const { entry } = editing
+    const entry = editing
     const value = parseInput(draftValue)
     if (!isPositiveNumber(value)) return
     // Untouched: saving would only round the stored value to what's on screen.
@@ -333,11 +332,11 @@ function HistoryLogSection({
       </Sheet>
 
       <Sheet
-        open={editing.open}
+        open={!!editing}
         onClose={closeEdit}
-        title={editing.entry && formatDate(editing.entry.date, { year: true })}
+        title={editing && formatDate(editing.date, { year: true })}
       >
-        {editing.entry && (
+        {editing && (
           <form onSubmit={saveEdit} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-caption text-chalk-dim">
               {chartLabel} ({unitSuffix})
@@ -354,9 +353,9 @@ function HistoryLogSection({
               Save
             </Button>
             <ConfirmDeleteButton
-              key={editing.entry.id}
-              onConfirm={() => handleDelete(editing.entry.id)}
-              label={`${formatDate(editing.entry.date, { year: true })} entry`}
+              key={editing.id}
+              onConfirm={() => handleDelete(editing.id)}
+              label={`${formatDate(editing.date, { year: true })} entry`}
               armedChildren="Tap again to delete"
               className="h-[52px] w-full rounded-full bg-surface-2 text-[17px] font-semibold"
               idleClassName="text-danger"
