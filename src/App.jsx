@@ -39,7 +39,7 @@ const [RoutinesPage, LiftsPage, CalendarPage, SetsHistoryPage, BodyWeightPage, P
   PAGE_IMPORTS.map((load) => lazy(load))
 
 const TABS = [
-  { to: '/', label: 'Today', icon: GridIcon, end: true },
+  { to: '/', label: 'Today', icon: GridIcon },
   { to: '/train', label: 'Train', icon: BarbellIcon },
   { to: '/progress', label: 'Progress', icon: CalendarIcon },
   { to: '/body', label: 'Body', icon: ScaleIcon },
@@ -273,7 +273,7 @@ function App() {
       ([entry]) => setTitleCollapsed(!entry.isIntersecting),
       // Offset by the 44px compact bar so the title counts as gone once
       // it slides under the bar, not once it leaves the screen.
-      { root: scrollRootRef.current, rootMargin: '-44px 0px 0px 0px', threshold: 0 }
+      { root: scrollRootRef.current, rootMargin: '-44px 0px 0px 0px' }
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
@@ -494,8 +494,8 @@ function App() {
 
         <nav data-tab-bar className="absolute inset-x-0 bottom-0 z-10 border-t border-line bg-ink/75 backdrop-blur-xl">
           <div className="mx-auto flex max-w-md items-stretch justify-around pb-[env(safe-area-inset-bottom)]">
-            {TABS.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className="flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5">
+            {TABS.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} className="flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 pt-2 pb-1.5">
                 {({ isActive }) => (
                   <>
                     <Icon className={`h-6 w-6 ${isActive ? 'text-chalk' : 'text-chalk-dim'}`} />

@@ -14,7 +14,7 @@ function TrendChart({ data, formatTooltip, referenceValue, minimal = false, clas
   const minimalTicks = low === high ? [low - 1, low, low + 1] : [low, Math.round((low + high) * 5) / 10, high]
   return (
     <div className={className}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer>
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="date" tick={TICK} tickLine={false} axisLine={{ stroke: 'var(--color-line)' }} ticks={minimal ? [data[0].date, data[lastIndex].date] : undefined} />
