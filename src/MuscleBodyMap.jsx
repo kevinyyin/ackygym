@@ -41,14 +41,10 @@ function buildData(muscles) {
     for (const slug of slugs) bucket.add(slug)
   }
 
-  const data = []
-  if (primarySlugs.size > 0) {
-    data.push({ name: 'primary', muscles: [...primarySlugs], frequency: 2 })
-  }
-  if (secondarySlugs.size > 0) {
-    data.push({ name: 'secondary', muscles: [...secondarySlugs], frequency: 1 })
-  }
-  return data
+  return [
+    { name: 'primary', muscles: [...primarySlugs], frequency: 2 },
+    { name: 'secondary', muscles: [...secondarySlugs], frequency: 1 },
+  ]
 }
 
 function BodyView({ label, type, data }) {
