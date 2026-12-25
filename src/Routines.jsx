@@ -224,15 +224,40 @@ function AddExerciseToRoutine({ routine, availableExercises, library, repRangeFo
   )
 }
 
+// Saves the order of `rows` as positions in `table`. `savingRef` counts the saves under way.
+function usePositionSaver(table, onSaved, onError) {
+  // Saves run one at a time in tap order: per-row updates sent in parallel
+  // could land out of order and leave two rows on one position.
+  const queueRef = useRef(Promise.resolve())
+  const savingRef = useRef(0)
+
+  async function save(rows) {
+    onError('')
+    savingRef.current += 1
+    // Per-row updates, not one upsert: ids are GENERATED ALWAYS, so an
+    // upsert carrying them is rejected.
+    const saved = queueRef.current.then(() =>
+      Promise.all(rows.map((row, position) => supabase.from(table).update({ position }).eq('id', row.id)))
+    )
+    queueRef.current = saved
+    const error = (await saved).find((result) => result.error)?.error
+    savingRef.current -= 1
+    if (error) onError(error.message)
+    // Only the last of several quick moves refetches, so an earlier refetch
+    // can't briefly put back an order the user has already changed again.
+    // A partial failure refetches the real order.
+    if (error || savingRef.current === 0) onSaved()
+  }
+
+  return [save, savingRef]
+}
+
 function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered, onError }) {
   const [items, setItems] = useState(routine.routine_exercises)
   // The order on screen, read by the drag handlers: a fast drag can end before
   // its last move has rendered.
   const itemsRef = useRef(items)
-  // Saves run one at a time, so an older order can't land after a newer one.
-  const saveRef = useRef(Promise.resolve())
-  const saveSeqRef = useRef(0)
-  const savingRef = useRef(0)
+  const [persistOrder, savingRef] = usePositionSaver('routine_exercises', onReordered, onError)
   const draggingIdRef = useRef(null)
   const orderChangedRef = useRef(false)
 
@@ -247,7 +272,7 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
       itemsRef.current = routine.routine_exercises
       setItems(routine.routine_exercises)
     }
-  }, [routine.routine_exercises])
+  }, [routine.routine_exercises, savingRef])
 
   function handlePointerDown(e, id) {
     draggingIdRef.current = id
@@ -282,26 +307,6 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
   function handlePointerCancel() {
     draggingIdRef.current = null
     show(routine.routine_exercises)
-  }
-
-  async function persistOrder(nextItems) {
-    onError('')
-    const seq = ++saveSeqRef.current
-    const save = saveRef.current.then(() =>
-      Promise.all(
-        nextItems.map((item, index) =>
-          supabase.from('routine_exercises').update({ position: index }).eq('id', item.id)
-        )
-      )
-    )
-    saveRef.current = save.catch(() => {})
-    savingRef.current += 1
-    const results = await save
-    savingRef.current -= 1
-    const error = results.find((r) => r.error)?.error
-    if (error) onError(error.message)
-    // A partial failure refetches the real order.
-    if (error || seq === saveSeqRef.current) onReordered()
   }
 
   function handlePointerUp() {
@@ -577,31 +582,14 @@ function Routines({
     setOwnOrderFor(routines)
     setOwnOrder(null)
   }
-  // Only the last of several quick moves refetches, so an earlier refetch
-  // can't briefly put back an order the user has already changed again.
-  const reorderSeqRef = useRef(0)
-  // Saves run one at a time in tap order: per-row updates sent in parallel
-  // could land out of order and leave two routines on one position.
-  const reorderSaveRef = useRef(Promise.resolve())
+  const [saveRoutineOrder] = usePositionSaver('routines', onRoutinesChanged, onError)
 
   async function moveRoutine(ordered, index, direction) {
     const next = [...ordered]
     const [moved] = next.splice(index, 1)
     next.splice(index + direction, 0, moved)
     setOwnOrder(next.map((r) => r.id))
-    onError('')
-    const seq = ++reorderSeqRef.current
-    // Per-row updates, not one upsert: routines.id is GENERATED ALWAYS, so an
-    // upsert carrying ids is rejected. A partial failure refetches the real order.
-    const save = reorderSaveRef.current.then(() =>
-      Promise.all(next.map((r, position) =>
-        supabase.from('routines').update({ position }).eq('id', r.id)
-      ))
-    )
-    reorderSaveRef.current = save.catch(() => {})
-    const error = (await save).find((result) => result.error)?.error
-    if (error) onError(error.message)
-    if (error || seq === reorderSeqRef.current) onRoutinesChanged()
+    await saveRoutineOrder(next)
   }
 
   function planDay(day, routineId) {
