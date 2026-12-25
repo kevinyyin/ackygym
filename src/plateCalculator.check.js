@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { calculatePlates, STANDARD_SETUP } from './plateCalculator.js'
 
-const kg = (target, bar = 20) => calculatePlates(target, bar, STANDARD_SETUP.kg.plates)
-const lb = (target, bar = 45) => calculatePlates(target, bar, STANDARD_SETUP.lb.plates)
+const kg = (target) => calculatePlates(target, 20, STANDARD_SETUP.kg.plates)
+const lb = (target) => calculatePlates(target, 45, STANDARD_SETUP.lb.plates)
 
 assert.deepEqual(kg(100), { platesPerSide: [25, 15], achievedWeight: 100, exact: true })
 assert.deepEqual(kg(62), { platesPerSide: [20, 1.25], achievedWeight: 62.5, exact: false }, 'nearest can be above')
