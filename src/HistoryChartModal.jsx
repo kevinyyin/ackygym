@@ -5,7 +5,7 @@ import { formatDate } from './dateUtils'
 function HistoryChartModal({ group, getValue, formatTooltip, referenceValue, onClose }) {
   const chartData = group
     ? [...group.entries]
-        .sort((a, b) => (a.date < b.date ? -1 : 1))
+        .reverse()
         .map((entry) => ({ date: formatDate(entry.date), value: getValue(entry) }))
     : []
 
