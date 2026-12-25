@@ -55,7 +55,7 @@ export function useRestTimer() {
   // Persisted because iOS kills the home-screen app mid-rest; 0 when not running.
   const [endTime, setEndTime] = usePersistedState('gym-tracker:rest-end', 0, (t) => Number.isFinite(t) && t > Date.now())
   // Seconds left when last paused, or when the current run started.
-  const [startRemaining, setStartRemaining] = useState(() => (endTime ? secondsUntil(endTime) : duration))
+  const [startRemaining, setStartRemaining] = useState(() => secondsUntil(endTime))
   const [status, setStatus] = useState(endTime ? 'running' : 'idle')
   const audioCtxRef = useRef(null)
 
