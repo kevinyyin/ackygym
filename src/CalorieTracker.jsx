@@ -19,7 +19,7 @@ function CalorieTracker({ profiles, userId, target, onError }) {
           Calories today
         </h2>
         <p className="mt-2 text-display tabular-nums text-chalk">
-          {todaysEntry ? Math.round(Number(todaysEntry.calories)) : '—'}
+          {todaysEntry ? Math.round(todaysEntry.calories) : '—'}
           <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">
             {target ? `/ ${target} kcal` : 'kcal'}
           </span>
@@ -43,7 +43,7 @@ function CalorieTracker({ profiles, userId, target, onError }) {
         placeholder="Calories eaten (kcal)"
         inputProps={{ min: 1, step: 1, inputMode: 'numeric' }}
         parseInput={(v) => Number(v)}
-        formatValue={(raw) => Math.round(Number(raw))}
+        formatValue={(raw) => Math.round(raw)}
         unitSuffix="kcal"
         emptyLogMessage="No calories logged yet."
         onEntriesChange={(data) => {
