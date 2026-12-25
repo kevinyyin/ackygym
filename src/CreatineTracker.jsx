@@ -7,9 +7,10 @@ import { useReopenCount } from './useReopenCount'
 
 // One row per user per day in creatine_logs means "took it today".
 function CreatineTracker({ session, onError }) {
+  const userId = session.user.id
   // Date-scoped and fixed per mount, like Home's today's sets.
   const [today] = useState(getTodayDateString)
-  const [takenUserIds, setTakenUserIds] = useCachedState(`creatine:taken:${today}`, new Set())
+  const [taken, setTaken] = useCachedState(`creatine:taken:${today}`, false)
   // Until the first load lands, an empty list doesn't mean it wasn't taken.
   const [loaded, setLoaded] = useCachedState(`creatine:loaded:${today}`, false)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -27,6 +28,7 @@ function CreatineTracker({ session, onError }) {
       const { data, error } = await supabase
         .from('creatine_logs')
         .select('user_id')
+        .eq('user_id', userId)
         .eq('date', today)
 
       if (error) {
@@ -35,14 +37,12 @@ function CreatineTracker({ session, onError }) {
         return
       }
       if (tapsRef.current !== taps) return
-      setTakenUserIds(new Set(data.map((log) => log.user_id)))
+      setTaken(data.length > 0)
       setLoaded(true)
     }
 
     fetchLogs()
-  }, [refreshKey, version, reopenCount, today, onError, fail, setTakenUserIds, setLoaded])
-
-  const taken = takenUserIds.has(session.user.id)
+  }, [refreshKey, version, reopenCount, today, userId, onError, fail, setTaken, setLoaded])
 
   // The check flips at once; a failed save flips it back, and refetches in case it landed after all.
   async function handleToggle() {
@@ -50,15 +50,7 @@ function CreatineTracker({ session, onError }) {
     savingRef.current = true
     tapsRef.current += 1
     onError('')
-    const userId = session.user.id
-    const show = (isTaken) =>
-      setTakenUserIds((current) => {
-        const next = new Set(current)
-        if (isTaken) next.add(userId)
-        else next.delete(userId)
-        return next
-      })
-    show(!taken)
+    setTaken(!taken)
     const { error } = taken
       ? await supabase.from('creatine_logs').delete().eq('user_id', userId).eq('date', today)
       : await supabase.from('creatine_logs').insert({ user_id: userId, date: today })
@@ -67,7 +59,7 @@ function CreatineTracker({ session, onError }) {
     // 23505: already logged, on another device. That is what the tap asked for.
     if (error && error.code !== '23505') {
       onError(error.message)
-      show(taken)
+      setTaken(taken)
       setRefreshKey((k) => k + 1)
     }
   }
