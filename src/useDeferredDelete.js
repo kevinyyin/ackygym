@@ -120,10 +120,9 @@ function undoFor(key) {
   notify(key)
 }
 
-// Backs an "Undo" toast for a delete that's already been confirmed (via
-// ConfirmModal/ConfirmDeleteButton) — this is an additional safety net for
-// "I meant to confirm but regret it a few seconds later," not a replacement
-// for that confirmation step. Nothing is actually removed from Supabase (or
+// Backs an "Undo" toast. Most deletes were confirmed first (ConfirmModal), but
+// deleting one set on Today is a single tap, so there Undo is the only way
+// back. Nothing is actually removed from Supabase (or
 // Storage) until DELAY_MS elapses with no Undo tap (or the app is hidden); `commit` is the caller's
 // real delete logic, so a failure there still surfaces via the caller's own
 // onError, just after the delay rather than immediately. It must resolve to
