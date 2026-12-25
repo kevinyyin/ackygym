@@ -1,7 +1,7 @@
 import { sortMuscleGroups } from './muscleGroupOrder'
 
 function MuscleTags({ muscles }) {
-  if (!muscles || muscles.length === 0) return null
+  if (muscles.length === 0) return null
 
   const sorted = sortMuscleGroups(
     muscles.map((m) => ({ name: m.muscle, role: m.role, label: m.muscle_groups?.label ?? m.muscle }))

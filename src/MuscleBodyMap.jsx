@@ -34,7 +34,7 @@ function buildData(muscles) {
   const primarySlugs = new Set()
   const secondarySlugs = new Set()
 
-  for (const m of muscles || []) {
+  for (const m of muscles) {
     const slugs = MUSCLE_SLUG_MAP[m.muscle]
     if (!slugs) continue
     const bucket = m.role === 'primary' ? primarySlugs : secondarySlugs

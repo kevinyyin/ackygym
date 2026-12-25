@@ -39,7 +39,7 @@ const LOWER_BODY_MUSCLES = new Set([
 // "upper body exercise" vs "lower body exercise" means in normal gym usage —
 // e.g. a deadlift is a lower-body exercise even though back/traps assist.
 function bodyRegionFor(exercise) {
-  const muscles = exercise.exercise_muscles || []
+  const muscles = exercise.exercise_muscles
 
   for (const role of ['primary', 'secondary']) {
     let upper = 0
