@@ -280,8 +280,7 @@ function MonthGrid({ weeks, onDayClick }) {
 }
 
 function CalendarPage({ profiles, userId, weightUnit, onError }) {
-  const [dayDataByUser, setDayDataByUser] = useCachedState('calendar:dayDataByUser', new Map())
-  const [setsLoaded, setSetsLoaded] = useCachedState('calendar:setsLoaded', false)
+  const [dayDataByUser, setDayDataByUser] = useCachedState('calendar:dayDataByUser', null)
   const [scheduleMap, setScheduleMap] = useCachedState('calendar:scheduleMap', null)
   const [setsVersion, setSetsVersion] = useState(0)
   const { failed, version, fail, retry } = useLoadRetry()
@@ -342,13 +341,12 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
         byDate.set(set.workouts.date, entry)
       }
       setDayDataByUser(byUser)
-      setSetsLoaded(true)
     }
 
     fetchSets()
-  }, [setsVersion, version, onError, fail, setDayDataByUser, setSetsLoaded])
+  }, [setsVersion, version, onError, fail, setDayDataByUser])
 
-  if (!setsLoaded || !scheduleMap) {
+  if (!dayDataByUser || !scheduleMap) {
     if (failed) return <LoadError what="the calendar" onRetry={retry} />
     return (
       <div aria-busy="true" className="flex flex-col gap-4">
