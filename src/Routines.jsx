@@ -546,12 +546,11 @@ function Routines({
   const appliedInitialCollapse = useRef(false)
   const [routineToDelete, setRoutineToDelete] = useState(null)
   const [duplicatingId, setDuplicatingId] = useState(null)
-  // The "…" sheet. The routine is kept after closing so the exit animation still shows its name.
-  const [actions, setActions] = useState({ open: false, routine: null })
+  const [actions, setActions] = useState(null)
   // The current row, not the one tapped: a rename has to show in the sheet, and
   // be what the next rename is compared with.
-  const actionsRoutine = routines.find((r) => r.id === actions.routine?.id) ?? actions.routine
-  const closeActions = () => setActions((current) => ({ ...current, open: false }))
+  const actionsRoutine = routines.find((r) => r.id === actions?.id) ?? actions
+  const closeActions = () => setActions(null)
   const [addExerciseOpenIds, setAddExerciseOpenIds] = useState(() => new Set())
   const { isPending, message, stageDelete, undo } = useDeferredDelete('routines')
 
@@ -823,7 +822,7 @@ function Routines({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setActions({ open: true, routine })}
+                          onClick={() => setActions(routine)}
                           aria-haspopup="dialog"
                           aria-label={`More actions for ${routine.name}`}
                           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-chalk-dim active:bg-surface-2"
@@ -950,7 +949,7 @@ function Routines({
       )}
     </div>
 
-    <Sheet open={actions.open} onClose={closeActions} title={actionsRoutine?.name}>
+    <Sheet open={actions !== null} onClose={closeActions} title={actionsRoutine?.name}>
       <div className="flex flex-col gap-3">
         {/* Renaming lives here rather than as an always-open field under the
             title, which repeated the name and invited stray keyboard pops. */}
