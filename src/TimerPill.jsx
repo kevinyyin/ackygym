@@ -7,11 +7,6 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 // Floats above the tab bar on every tab whenever a rest is in progress, so
 // the countdown is never more than a glance away mid-workout.
-//
-// Wrapped in a non-motion positioning div rather than positioning the
-// motion.button itself: motion writes `transform` inline for its own
-// animation, which would override Tailwind's -translate-x-1/2 and render
-// the pill off-center.
 function TimerPill({ timer, onOpen }) {
   const { status, duration } = timer
   const remaining = useRemaining(timer)
