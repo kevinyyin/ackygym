@@ -114,7 +114,6 @@ html[data-theme="light"] {
 
   body {
     @apply bg-ink text-chalk font-body;
-    -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
