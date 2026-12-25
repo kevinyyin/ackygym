@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Card from './Card'
 import SegmentedControl from './SegmentedControl'
-import { toDisplayWeight, toStorageWeightKg, convertWeightInput } from './weightUnits'
+import { roundWeight, toDisplayWeight, toStorageWeightKg, convertWeightInput } from './weightUnits'
 import {
   calculateCalorieTargets,
   ACTIVITY_LEVELS,
@@ -11,10 +11,6 @@ import {
   getProfileStorageKey,
   loadStoredProfile,
 } from './calorieMath'
-
-function roundTenth(value) {
-  return Math.round(value * 10) / 10
-}
 
 const GOAL_SEGMENTS = [
   { key: 'lose', label: 'Lose' },
@@ -65,12 +61,7 @@ function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
     }
 
     if (unitChanged && height) {
-      const n = Number(height)
-      const wasCm = prevUnit === 'kg'
-      const isCm = unit === 'kg'
-      if (!Number.isNaN(n) && wasCm !== isCm) {
-        setHeight(String(roundTenth(isCm ? inToCm(n) : cmToIn(n))))
-      }
+      setHeight(String(roundWeight(unit === 'kg' ? inToCm(Number(height)) : cmToIn(Number(height)))))
     }
   }
 
