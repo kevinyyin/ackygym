@@ -38,7 +38,7 @@ export function trackVisualViewport() {
       keyboardOpen = nowOpen
       root.toggleAttribute('data-keyboard-open', nowOpen)
       // The shell just shrank to end at the keyboard; bring the field being typed in back into view.
-      if (nowOpen) requestAnimationFrame(() => document.activeElement?.scrollIntoView?.({ block: 'center' }))
+      if (nowOpen) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: 'center' }))
     }
   }
 

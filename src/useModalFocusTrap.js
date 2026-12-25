@@ -11,12 +11,11 @@ const FOCUSABLE_SELECTOR =
 // the returned ref to that same element.
 export function useModalFocusTrap(active) {
   const containerRef = useRef(null)
-  const previouslyFocusedRef = useRef(null)
 
   useEffect(() => {
     if (!active) return
 
-    previouslyFocusedRef.current = document.activeElement
+    const previouslyFocused = document.activeElement
     const container = containerRef.current
     // A sheet that opens to type in marks its field, so the keyboard comes up at once.
     ;(container.querySelector('[data-autofocus]') ?? container.querySelector(FOCUSABLE_SELECTOR)).focus({ preventScroll: true })
@@ -40,7 +39,7 @@ export function useModalFocusTrap(active) {
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
-      previouslyFocusedRef.current?.focus?.({ preventScroll: true })
+      previouslyFocused?.focus({ preventScroll: true })
     }
   }, [active])
 
