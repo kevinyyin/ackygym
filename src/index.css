@@ -147,7 +147,6 @@ html[data-theme="light"] {
      (e.g. ExerciseProgression's w-16 reps field) and clipping the value. */
   input[type="number"] {
     appearance: textfield;
-    -moz-appearance: textfield;
   }
 
   input[type="number"]::-webkit-outer-spin-button,

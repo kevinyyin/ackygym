@@ -65,9 +65,8 @@ export function useRestTimer() {
   // button's own click handler — unlocks it for the later, gesture-less
   // timeout callback that actually plays the alert.
   function unlockAudio() {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext
-    if (!AudioContextClass) return
-    if (!audioCtxRef.current) audioCtxRef.current = new AudioContextClass()
+    if (!window.AudioContext) return
+    if (!audioCtxRef.current) audioCtxRef.current = new AudioContext()
     if (audioCtxRef.current.state === 'suspended') audioCtxRef.current.resume()
   }
 
