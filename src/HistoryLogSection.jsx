@@ -212,7 +212,7 @@ function HistoryLogSection({
               disabled={submitting}
               className="h-11 shrink-0 rounded-full bg-blue-500 px-5 text-[15px] font-semibold text-onblue active:bg-blue-600 disabled:opacity-40"
             >
-              {submitting ? 'Saving…' : accumulate ? 'Add' : 'Log'}
+              {submitting ? 'Saving…' : 'Add'}
             </button>
           </form>
         </Card>
