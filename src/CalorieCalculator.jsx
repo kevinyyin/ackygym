@@ -60,7 +60,7 @@ function CalorieCalculator({ userId, latestWeightKg, unit, onProfileSaved }) {
 
     if (latestWeightKg) {
       setWeight(String(toDisplayWeight(latestWeightKg, unit)))
-    } else if (unitChanged && weight) {
+    } else if (unitChanged) {
       setWeight(convertWeightInput(weight, prevUnit, unit))
     }
 
