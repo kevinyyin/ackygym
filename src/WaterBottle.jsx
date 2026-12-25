@@ -13,8 +13,7 @@ const FILL_TOP = 26
 function WaterBottle({ progress, className }) {
   const gradientId = useId()
   const clipId = useId()
-  const clamped = Math.min(Math.max(progress, 0), 1)
-  const fillY = FILL_BOTTOM - clamped * (FILL_BOTTOM - FILL_TOP)
+  const fillY = FILL_BOTTOM - progress * (FILL_BOTTOM - FILL_TOP)
 
   return (
     <svg viewBox="0 0 100 172" className={className} role="img" aria-hidden="true">
