@@ -76,7 +76,7 @@ function Auth() {
           Sign in
         </Button>
         {message && (
-          <p role="alert" aria-live="assertive" className="text-center text-[15px] text-danger">
+          <p role="alert" className="text-center text-[15px] text-danger">
             {message}
           </p>
         )}
