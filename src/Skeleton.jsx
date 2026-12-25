@@ -1,5 +1,5 @@
-// First-load placeholder only — shaped like the content it stands in for so
-// nothing shifts when data lands. Never shown on refetch (see pageCache).
+// Placeholder while there is no data to show, shaped like the content it stands in for so
+// nothing shifts when data lands. Pages using pageCache keep showing their old data instead.
 // `tone` must contrast with what it sits on: surface-2 inside a Card or
 // Sheet (both bg-surface), surface on the bare page.
 const TONES = { surface: 'bg-surface', 'surface-2': 'bg-surface-2' }
