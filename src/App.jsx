@@ -284,8 +284,7 @@ function App() {
     scrollRootRef.current?.scrollTo(0, 0)
   }, [tabKey])
 
-  // Errors used to sit in the page flow until the next action cleared them;
-  // as a floating pill it would cover the header forever, so it times out.
+  // The error pill covers the header, so it times out.
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => setError(''), 6000)
