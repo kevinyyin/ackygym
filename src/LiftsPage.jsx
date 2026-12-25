@@ -322,7 +322,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
 
   // While searching, every match is shown up front — expanding one more time
   // to see the rest would defeat the point of searching in the first place.
-  function renderSection(label, sectionExercises, expanded, setExpanded, isSearching) {
+  function renderSection(label, sectionExercises, expanded, setExpanded) {
     if (sectionExercises.length === 0) return null
 
     const hasOverflow = !isSearching && sectionExercises.length > COLLAPSED_COUNT
@@ -402,8 +402,8 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
         ) : (
           <>
             {isClose && <p className="px-1 text-caption text-chalk-dim">Closest matches</p>}
-            {renderSection('Upper body', upperExercises, expandedUpper, setExpandedUpper, isSearching)}
-            {renderSection('Lower body', lowerExercises, expandedLower, setExpandedLower, isSearching)}
+            {renderSection('Upper body', upperExercises, expandedUpper, setExpandedUpper)}
+            {renderSection('Lower body', lowerExercises, expandedLower, setExpandedLower)}
           </>
         )}
       </div>
