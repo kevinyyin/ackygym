@@ -304,23 +304,23 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
     if (error || seq === saveSeqRef.current) onReordered()
   }
 
-  async function handlePointerUp() {
+  function handlePointerUp() {
     const draggingId = draggingIdRef.current
     draggingIdRef.current = null
     if (draggingId === null || !orderChangedRef.current) return
-    await persistOrder(itemsRef.current)
+    persistOrder(itemsRef.current)
   }
 
   // Keyboard/pointer-free alternative to drag-to-reorder — moves an item one
   // slot in the full list.
-  async function moveItem(id, direction) {
+  function moveItem(id, direction) {
     const fromIndex = items.findIndex((it) => it.id === id)
     const toIndex = fromIndex + direction
 
     const next = [...items]
     ;[next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]]
     show(next)
-    await persistOrder(next)
+    persistOrder(next)
   }
 
   if (items.length === 0) {
