@@ -84,7 +84,7 @@ function SettingsModal({
   // Saves when you leave the field, which closing the sheet also does.
   async function handleSaveUsername() {
     const trimmed = username.trim()
-    if (!trimmed || trimmed === (profile?.username ?? '')) {
+    if (!trimmed || trimmed === profile?.username) {
       setUsername(profile?.username ?? '')
       return
     }
