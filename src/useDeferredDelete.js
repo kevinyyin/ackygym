@@ -108,7 +108,7 @@ function stageDeleteFor(key, { ids, message, commit }) {
 
   store.timeoutId = setTimeout(() => commitPending(key), DELAY_MS)
 
-  store.pending = { ids: new Set(ids), message, commit }
+  store.pending = { ids, message, commit }
   notify(key)
 }
 
