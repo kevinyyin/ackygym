@@ -62,13 +62,10 @@
 
 :root {
   --shadow-tint: rgba(0, 0, 0, 0.6);
-  --color-heat-0: #1c1c20;
 }
 
 html[data-theme="light"] {
   --shadow-tint: rgba(0, 0, 0, 0.12);
-
-  --color-heat-0: #e8e8ed;
 }
 
 @layer base {
@@ -218,6 +215,7 @@ html[data-theme="light"] {
 @layer utilities {
   /* Calendar shading, in the colour of whoever `--person` is set for. */
   .heat {
+    --color-heat-0: var(--color-surface-2);
     --color-heat-1: color-mix(in oklab, var(--person) 30%, var(--color-heat-0));
     --color-heat-2: color-mix(in oklab, var(--person) 55%, var(--color-heat-0));
     --color-heat-3: color-mix(in oklab, var(--person) 80%, var(--color-heat-0));
