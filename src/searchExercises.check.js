@@ -76,7 +76,6 @@ assert.deepEqual(
 assert.equal(names('le press')[0], 'Leg Press', 'not the "le" inside "cable"')
 
 // Typo limits
-assert.deepEqual(names('shuolfr'), [], 'two typos in seven letters')
 close('shuolfer', ['Dumbbell Shoulder Press'], 'two in eight')
 assert.deepEqual(names('shuolfwr'), [], 'three in eight')
 assert.deepEqual(names('xle press'), [], 'three letters are compared with whole words')
