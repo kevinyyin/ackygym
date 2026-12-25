@@ -67,6 +67,6 @@ Deno.serve(async () => {
   )
   const failed = results
     .filter((result) => result.status === 'rejected')
-    .map((result) => String(result.reason?.body || result.reason))
+    .map((result) => String(result.reason.body || result.reason))
   return Response.json({ sent: toRemind.length - failed.length, failed })
 })
