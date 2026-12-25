@@ -38,7 +38,7 @@ function TimerPanel({ timer }) {
   }
 
   const isFinished = status === 'finished'
-  const fraction = duration > 0 ? remaining / duration : 0
+  const fraction = remaining / duration
   const dialColor = isFinished ? 'var(--color-blue-300)' : 'var(--color-blue-500)'
 
   return (

@@ -12,7 +12,7 @@ function TimerPill({ timer, onOpen }) {
   const remaining = useRemaining(timer)
   const visible = status !== 'idle'
   const finished = status === 'finished'
-  const fraction = duration > 0 ? remaining / duration : 0
+  const fraction = remaining / duration
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-20 flex justify-center">
