@@ -36,7 +36,7 @@ function ExercisePicker({
   emptyMessage = 'No exercises yet',
   inputClassName = DEFAULT_INPUT_CLASSES,
 }) {
-  const selected = exercises.find((ex) => ex.id === Number(value)) ?? null
+  const selected = exercises.find((ex) => ex.id === Number(value))
   const [search, setSearch] = useState(selected?.name ?? '')
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
