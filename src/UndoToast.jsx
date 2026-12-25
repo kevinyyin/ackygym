@@ -3,8 +3,8 @@ import { smooth } from './motionPresets'
 
 // Purely presentational — the timing lives in useDeferredDelete. Sits above
 // the tab bar and the timer pill's slot. z-30 keeps it under open sheets
-// (z-40), which is fine: every deferred delete is triggered from a page,
-// not from inside a sheet.
+// (z-40), so a delete started in a sheet must close that sheet before
+// staging, as every caller does.
 function UndoToast({ message, onUndo }) {
   return (
     <>
