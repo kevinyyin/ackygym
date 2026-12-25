@@ -239,7 +239,6 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
             weight: set.weight,
             reps: set.reps,
             date: set.workouts.date,
-            id: set.id,
           })
         }
       }
