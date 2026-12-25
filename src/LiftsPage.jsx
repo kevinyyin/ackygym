@@ -395,7 +395,7 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
           <Card className="p-4">
             <p className="text-[15px] text-chalk-dim">No exercises yet. Add one to start tracking your best sets.</p>
           </Card>
-        ) : isSearching && visibleExercises.length === 0 ? (
+        ) : visibleExercises.length === 0 ? (
           <Card className="p-4">
             <p className="text-[15px] text-chalk-dim">No exercises match “{search.trim()}”.</p>
           </Card>
