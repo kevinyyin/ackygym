@@ -3,5 +3,4 @@ export function normalizeExerciseName(name) {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/\s+/g, ' ')
 }
