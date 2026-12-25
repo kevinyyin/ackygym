@@ -33,7 +33,7 @@ function TimerPanel({ timer }) {
 
   function handleCustomSubmit(e) {
     e.preventDefault()
-    selectDuration(Math.round(Number(customValue)))
+    selectDuration(Number(customValue))
     setCustomValue('')
   }
 
