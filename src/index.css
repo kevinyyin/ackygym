@@ -144,7 +144,7 @@ html[data-theme="light"] {
 
   /* Some mobile browsers render number-input spin buttons inside the box
      even though this app has no use for them, squeezing narrow inputs
-     (e.g. ExerciseProgression's w-16 reps field) and clipping the value. */
+     (e.g. ExerciseProgression's w-20 fields) and clipping the value. */
   input[type="number"] {
     appearance: textfield;
   }
