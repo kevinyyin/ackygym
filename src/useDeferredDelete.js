@@ -102,11 +102,9 @@ window.addEventListener('pagehide', commitAll)
 
 function stageDeleteFor(key, { ids, message, commit }) {
   const store = getStore(key)
-  if (store.pending) {
-    // A second delete staged before the first's grace period elapsed —
-    // commit the earlier one immediately rather than losing track of it.
-    commitPending(key)
-  }
+  // A second delete staged before the first's grace period elapsed —
+  // commit the earlier one immediately rather than losing track of it.
+  commitPending(key)
 
   store.timeoutId = setTimeout(() => commitPending(key), DELAY_MS)
 
