@@ -142,10 +142,8 @@ export function useRestTimer() {
     run(duration)
   }
 
-  // restart() usually runs after an awaited Supabase insert — no longer
-  // inside a user gesture, so iOS Safari won't let it create/resume the
-  // AudioContext. Unlocking on the app's first tap means the alert can
-  // still play when an auto-started rest finishes.
+  // A rest restored after iOS killed the app is running with no tap on Start
+  // or Log, so the first tap anywhere unlocks its alert.
   useEffect(() => {
     window.addEventListener('pointerdown', unlockAudio, { once: true })
     return () => window.removeEventListener('pointerdown', unlockAudio)

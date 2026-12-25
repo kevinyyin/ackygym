@@ -61,7 +61,7 @@ function SettingsModal({
 
   // Re-seed the inputs from current values each time the modal opens (state
   // adjustment during render, per React's guidance — not an effect — since
-  // this component stays mounted and just returns null while closed).
+  // this component stays mounted while closed).
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {

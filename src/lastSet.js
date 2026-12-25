@@ -1,9 +1,8 @@
 import { supabase } from './supabaseClient'
 import { withTimeLimit } from './timeLimit'
 
-// Sets are always logged against today's workout (see logSet.js — there's
-// no backdating), so `id` order already matches chronological order for a
-// given user+exercise. Ordering by `id` (the sets table's own column) also
+// The highest `id` is the set saved last. Only a set retried after midnight is
+// older by date. Ordering by `id` (the sets table's own column) also
 // sidesteps `.order(col, { foreignTable })`, which sorts only the embedded
 // workout, not the sets.
 export async function fetchLastSet(userId, exerciseId, limitMs) {

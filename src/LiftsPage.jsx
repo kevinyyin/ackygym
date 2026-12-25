@@ -221,8 +221,6 @@ function LiftsPage({ profiles, userId, weightUnit, onError }) {
         return
       }
 
-      // Sorted client-side — `.order(col, { foreignTable })` is a no-op on
-      // this project's PostgREST version, see lastSet.js for details.
       const best = new Map()
       for (const set of data) {
         const key = `${set.exercise_id}:${set.user_id}`

@@ -162,8 +162,8 @@ function App() {
   }, [now])
 
   // Stable identity matters: every page lists onError in its fetch effect's
-  // deps, so a fresh function per render made every App re-render (the rest
-  // timer ticks 4×/s) refetch whatever page was on screen.
+  // deps, so a fresh function per render would make every App re-render refetch
+  // whatever page is on screen.
   const handleError = useCallback((message) => {
     if (!message) {
       setError('')
