@@ -96,8 +96,7 @@ function getMonthLabels(weeks) {
 // GitHub's relative scale), so someone who logs 6 sets/day and someone who
 // logs 30 both get a full range of shading.
 function levelForSetCount(count, maxCount) {
-  if (count <= 0 || maxCount <= 0) return 0
-  return Math.max(1, Math.min(LEVEL_COUNT, Math.ceil((count / maxCount) * LEVEL_COUNT)))
+  return Math.ceil((count / maxCount) * LEVEL_COUNT)
 }
 
 // If the day's scheduled routine had any of its exercises logged, shade by
@@ -107,12 +106,11 @@ function levelAndLabelFor(entry, routineExerciseIds, maxCount) {
   const total = entry?.total ?? 0
   if (total === 0) return { level: 0, label: null }
 
-  if (routineExerciseIds && routineExerciseIds.size > 0) {
+  if (routineExerciseIds) {
     const done = [...entry.exerciseIds].filter((id) => routineExerciseIds.has(id)).length
     if (done > 0) {
-      const ratio = Math.min(1, done / routineExerciseIds.size)
       return {
-        level: Math.max(1, Math.ceil(ratio * LEVEL_COUNT)),
+        level: Math.ceil((done / routineExerciseIds.size) * LEVEL_COUNT),
         label: `${done}/${routineExerciseIds.size} exercises`,
       }
     }
