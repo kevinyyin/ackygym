@@ -158,10 +158,10 @@ function SettingsModal({
           value={restDuration}
           // A custom length set from the timer sheet isn't a preset, so it's added to stay selectable.
           options={[
-            ...(REST_PRESETS.some((p) => p.seconds === restDuration)
+            ...(REST_PRESETS.some((p) => p.key === restDuration)
               ? []
               : [{ key: restDuration, label: `${restDuration}s` }]),
-            ...REST_PRESETS.map((p) => ({ key: p.seconds, label: p.label })),
+            ...REST_PRESETS,
           ]}
           onChange={(value) => onRestDurationChange(Number(value))}
         />

@@ -27,10 +27,10 @@ function playAlert(ctx) {
 }
 
 export const REST_PRESETS = [
-  { label: '60s', seconds: 60 },
-  { label: '90s', seconds: 90 },
-  { label: '2 min', seconds: 120 },
-  { label: '3 min', seconds: 180 },
+  { label: '60s', key: 60 },
+  { label: '90s', key: 90 },
+  { label: '2 min', key: 120 },
+  { label: '3 min', key: 180 },
 ]
 
 export function formatTime(totalSeconds) {

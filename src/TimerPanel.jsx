@@ -47,7 +47,7 @@ function TimerPanel({ timer }) {
         layoutId="timer-presets"
         value={duration}
         onChange={selectDuration}
-        segments={REST_PRESETS.map((p) => ({ key: p.seconds, label: p.label }))}
+        segments={REST_PRESETS}
       />
 
       <form onSubmit={handleCustomSubmit} className="flex gap-2">
