@@ -236,7 +236,6 @@ function Home({
     handleRepeatSet(set)
   }
 
-  // Single and bulk deletes share one path (and one Undo); a single delete is one id.
   function stageSetDelete(ids, message) {
     const exerciseIds = new Set(todaysSets.filter((s) => ids.includes(s.id)).map((s) => s.exercise_id))
     stageDelete({
