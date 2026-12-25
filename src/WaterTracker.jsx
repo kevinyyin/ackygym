@@ -147,9 +147,8 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
     ? QUICK_ADD_BOTTLE_FRACTIONS.map(({ fraction, label }) => ({ key: fraction, ml: Math.round(bottleSizeMl * fraction), label }))
     : QUICK_ADD_ML.map((ml) => ({ key: ml, ml, label: `+${ml}` }))
 
-  const totalLabel = isBottles
-    ? `${formatBottles(ownTotalMl, bottleSizeMl)} of ${formatBottles(goalMl, bottleSizeMl)} bottles`
-    : `${ownTotalMl} of ${goalMl} ml`
+  const amount = (ml) => (isBottles ? formatBottles(ml, bottleSizeMl) : ml)
+  const goalLabel = `${amount(goalMl)} ${isBottles ? 'bottles' : 'ml'}`
 
   // A compact tile beside Creatine on Today; the full controls open in a sheet.
   return (
@@ -171,7 +170,7 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
           ) : ownProgress >= 1 ? (
             'Goal reached'
           ) : (
-            totalLabel
+            `${amount(ownTotalMl)} of ${goalLabel}`
           )}
         </span>
         <span aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-surface-2">
@@ -186,9 +185,9 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
             <WaterBottle progress={ownProgress} className="h-32 w-20 shrink-0" />
             <div className="min-w-0">
               <p className="text-display tabular-nums text-chalk">
-                {!loaded ? '–' : isBottles ? formatBottles(ownTotalMl, bottleSizeMl) : ownTotalMl}
+                {!loaded ? '–' : amount(ownTotalMl)}
                 <span className="ml-1.5 text-[17px] font-normal tracking-normal text-chalk-dim">
-                  / {isBottles ? `${formatBottles(goalMl, bottleSizeMl)} bottles` : `${goalMl} ml`}
+                  / {goalLabel}
                 </span>
               </p>
               <p className="mt-1 text-caption text-chalk-dim">
@@ -261,9 +260,7 @@ function WaterTracker({ session, profiles, onError, waterMode, bottleSizeMl, goa
                 <li key={entry.userId} className="flex items-center justify-between gap-2">
                   <span className="text-[15px] text-chalk-dim">{entry.name}</span>
                   <span className="text-[15px] tabular-nums text-chalk">
-                    {isBottles
-                      ? `${formatBottles(entry.totalMl, bottleSizeMl)} / ${formatBottles(goalMl, bottleSizeMl)} bottles`
-                      : `${entry.totalMl} / ${goalMl} ml`}
+                    {`${amount(entry.totalMl)} / ${goalLabel}`}
                   </span>
                 </li>
               ))}
