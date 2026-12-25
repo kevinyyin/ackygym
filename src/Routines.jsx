@@ -396,7 +396,7 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
 function DayToggles({ routine, schedule, scheduleLoaded, onRetrySchedule, userId, onPlan, onChanged, onError }) {
   async function toggleDay(day) {
     onError('')
-    const existing = schedule.find((s) => s.user_id === userId && s.day_of_week === day)
+    const existing = schedule.find((s) => s.day_of_week === day)
     const routineId = existing?.routine_id === routine.id ? null : routine.id
     onPlan(day, routineId)
 
@@ -417,14 +417,14 @@ function DayToggles({ routine, schedule, scheduleLoaded, onRetrySchedule, userId
   // it here — said out loud below instead of happening silently.
   const takenElsewhere = WEEKDAY_ORDER.map((day) =>
     schedule.find(
-      (s) => s.user_id === userId && s.day_of_week === day && s.routine_id && s.routine_id !== routine.id
+      (s) => s.day_of_week === day && s.routine_id && s.routine_id !== routine.id
     )
   ).filter(Boolean)
   const takenDays = new Set(takenElsewhere.map((s) => s.day_of_week))
 
   function renderDayButton(day) {
     const linked = schedule.some(
-      (s) => s.user_id === userId && s.day_of_week === day && s.routine_id === routine.id
+      (s) => s.day_of_week === day && s.routine_id === routine.id
     )
     return (
       <button
@@ -559,7 +559,7 @@ function Routines({
     setPlanned({})
   }
   const plannedSchedule = [
-    ...schedule.filter((s) => s.user_id !== userId || !(s.day_of_week in planned)),
+    ...schedule.filter((s) => s.user_id === userId && !(s.day_of_week in planned)),
     ...Object.entries(planned).map(([day, routineId]) => ({
       user_id: userId,
       day_of_week: Number(day),
@@ -793,7 +793,7 @@ function Routines({
                   const exerciseCount = routine.routine_exercises.length
                   const collapsed = collapsedIds.has(routine.id)
                   const days = WEEKDAY_ORDER.filter((day) =>
-                    plannedSchedule.some((s) => s.user_id === userId && s.day_of_week === day && s.routine_id === routine.id)
+                    plannedSchedule.some((s) => s.day_of_week === day && s.routine_id === routine.id)
                   )
                   const isToday = days.includes(new Date().getDay())
 
