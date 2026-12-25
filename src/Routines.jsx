@@ -316,7 +316,6 @@ function ReorderableExerciseList({ routine, ownRoutineIds, onRemove, onReordered
   async function moveItem(id, direction) {
     const fromIndex = items.findIndex((it) => it.id === id)
     const toIndex = fromIndex + direction
-    if (toIndex < 0 || toIndex >= items.length) return
 
     const next = [...items]
     ;[next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]]
