@@ -123,7 +123,7 @@ function startOfMonth(date) {
   return new Date(date.getFullYear(), date.getMonth(), 1)
 }
 
-// Mon-first 6-row grid for the given month, padded with nulls so every row
+// Mon-first grid for the given month, padded with nulls so every row
 // has 7 cells — a familiar "regular calendar" layout, as opposed to the
 // GitHub-style contribution grid above.
 function buildMonthScaffold(monthCursor, today) {
