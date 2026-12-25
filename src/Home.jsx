@@ -268,16 +268,17 @@ function Home({
     stageSetDelete([set.id], `${set.exercises.name} set deleted`)
   }
 
+  const patchSet = (id, values) =>
+    setTodaysSets((current) => current.map((s) => (s.id === id ? { ...s, ...values } : s)))
+
   // Shows the new numbers at once; a failed save puts the old ones back.
   async function handleEditSet(set, { weight, reps }) {
     if (weight === set.weight && reps === set.reps) return
     onError('')
-    const show = (values) =>
-      setTodaysSets((current) => current.map((s) => (s.id === set.id ? { ...s, ...values } : s)))
-    show({ weight, reps })
+    patchSet(set.id, { weight, reps })
     const { error } = await supabase.from('sets').update({ weight, reps }).eq('id', set.id)
     if (error) {
-      show({ weight: set.weight, reps: set.reps })
+      patchSet(set.id, { weight: set.weight, reps: set.reps })
       onError(error.message)
     }
     // The edit can win or lose the trophy, for this set or a later one. After an
@@ -303,20 +304,18 @@ function Home({
     onError('')
     const nextNote = note.trim() || null
     const previousNote = todaysSets.find((s) => s.id === setId)?.note ?? null
-    const setNote = (value) =>
-      setTodaysSets((current) => current.map((s) => (s.id === setId ? { ...s, note: value } : s)))
     if (nextNote === previousNote) return
-    setNote(nextNote)
+    patchSet(setId, { note: nextNote })
     const { error } = await supabase.from('sets').update({ note: nextNote }).eq('id', setId)
     writesRef.current += 1
     if (error) {
-      setNote(previousNote)
+      patchSet(setId, { note: previousNote })
       onError(error.message)
       setRefreshKey((key) => key + 1)
       return
     }
     // Again, in case a fetch put the old one back while this was saving.
-    setNote(nextNote)
+    patchSet(setId, { note: nextNote })
   }
 
   return (
