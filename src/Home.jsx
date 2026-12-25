@@ -9,7 +9,7 @@ import CreatineTracker from './CreatineTracker'
 import { groupByUser, groupSetsByExercise } from './groupByUser'
 import { WEEKDAY_NAME } from './weekdays'
 import { getTodayDateString } from './dateUtils'
-import { recomputeIsPr, removeLateCopies, setsSettled } from './logSet'
+import { recomputeStalePrs, removeLateCopies, setsSettled, writeAndMovePrs } from './logSet'
 import { dropSaved, dropUnsaved, saveSet, useUnsavedSets } from './unsavedSets'
 import { formatSet } from './weightUnits'
 import { ChevronRightIcon, TrophyIcon, RepeatIcon, PlusIcon } from './icons'
@@ -149,6 +149,14 @@ function Home({
     fetchTodaysSets()
   }, [refreshKey, version, reopenCount, setsFrom, today, userId, onError, fail, setTodaysSets, setTodaysSetsLoaded])
 
+  // Trophies left by an edit or delete that was sent as the app closed. If this fails the
+  // list is kept, and the next opening tries again.
+  useEffect(() => {
+    recomputeStalePrs(userId).then(({ error, count }) => {
+      if (count > 0 && !error) setRefreshKey((key) => key + 1)
+    })
+  }, [userId, reopenCount])
+
   // Unsaved sets show whatever their date: one from before midnight still needs its Try again.
   const allSets = [...todaysSets.filter((s) => !isPending(s.id)), ...unsavedSets]
   const visibleTodaysSets = allSets.filter((s) => s.workouts.date === today || isUnsaved(s))
@@ -244,16 +252,15 @@ function Home({
       message,
       commit: async (isForeground) => {
         if (isForeground) onError('')
-        const { error } = await supabase.from('sets').delete().in('id', ids).eq('user_id', session.user.id)
+        const { error, prError } = await writeAndMovePrs(session.user.id, exerciseIds, () =>
+          supabase.from('sets').delete().in('id', ids).eq('user_id', session.user.id)
+        )
         if (error) {
           if (isForeground) onError(error.message)
           // It may be deleted after all, with only the reply lost.
           setRefreshKey((key) => key + 1)
           return false
         }
-        // Deleting a PR hands the trophy to the next-best set.
-        const results = await Promise.all([...exerciseIds].map((id) => recomputeIsPr(session.user.id, id)))
-        const prError = results.find((r) => r.error)?.error
         if (prError && isForeground) onError(prError.message)
         setRefreshKey((key) => key + 1)
       },
@@ -276,15 +283,16 @@ function Home({
     if (weight === set.weight && reps === set.reps) return
     onError('')
     patchSet(set.id, { weight, reps })
-    const { error } = await supabase.from('sets').update({ weight, reps }).eq('id', set.id)
+    // The edit can win or lose the trophy, for this set or a later one.
+    const { error, prError } = await writeAndMovePrs(session.user.id, [set.exercise_id], () =>
+      supabase.from('sets').update({ weight, reps }).eq('id', set.id)
+    )
     if (error) {
       patchSet(set.id, { weight: set.weight, reps: set.reps })
       onError(error.message)
-    }
-    // The edit can win or lose the trophy, for this set or a later one. After an
-    // error too: it may be saved after all, with only the reply lost.
-    const { error: prError } = await recomputeIsPr(session.user.id, set.exercise_id)
-    if (prError && !error) onError(prError.message)
+      // It may be saved after all, with only the reply lost.
+      await recomputeStalePrs(session.user.id)
+    } else if (prError) onError(prError.message)
     setRefreshKey((key) => key + 1)
   }
 

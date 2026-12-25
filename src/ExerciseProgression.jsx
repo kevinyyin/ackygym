@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 import { TrophyIcon, CheckIcon, CloseIcon } from './icons'
 import { estimatedOneRepMax } from './oneRepMax'
 import { formatDate, formatRecentDate } from './dateUtils'
-import { recomputeIsPr, byDateThenId } from './logSet'
+import { writeAndMovePrs, byDateThenId } from './logSet'
 import { groupSetsByDate } from './groupByUser'
 import ConfirmDeleteButton from './ConfirmDeleteButton'
 import TrendChart from './TrendChart'
@@ -67,13 +67,14 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
 
   // An edit or delete can move the PR, so both re-derive is_pr before
   // refreshing. Resolves to whether the write itself succeeded.
-  async function finishWrite(writeError) {
-    if (writeError) {
-      onError(writeError.message)
+  async function writeSet(write) {
+    onError('')
+    const { error, prError } = await writeAndMovePrs(userId, [exerciseId], write)
+    if (error) {
+      onError(error.message)
       return false
     }
-    const { error } = await recomputeIsPr(userId, exerciseId)
-    if (error) onError(error.message)
+    if (prError) onError(prError.message)
     setRefreshKey((k) => k + 1)
     onChanged()
     return true
@@ -82,19 +83,21 @@ function ExerciseProgression({ exerciseId, userId, weightUnit, onError, onChange
   async function saveEdit(set) {
     if (!isDraftValid()) return
 
-    onError('')
-    const { error } = await supabase
-      .from('sets')
-      .update({ weight: typedWeightToKg(draftWeight, weightUnit, set.weight), reps: Number(draftReps) })
-      .eq('id', set.id)
-    if (await finishWrite(error)) setEditingSetId(null)
+    const saved = await writeSet(() =>
+      supabase
+        .from('sets')
+        .update({ weight: typedWeightToKg(draftWeight, weightUnit, set.weight), reps: Number(draftReps) })
+        .eq('id', set.id)
+    )
+    if (saved) setEditingSetId(null)
   }
 
   async function handleDelete(setId) {
-    onError('')
-    const { error } = await supabase.from('sets').delete().eq('id', setId)
-    if (!error) setSets((current) => current.filter((set) => set.id !== setId))
-    await finishWrite(error)
+    await writeSet(async () => {
+      const { error } = await supabase.from('sets').delete().eq('id', setId)
+      if (!error) setSets((current) => current.filter((set) => set.id !== setId))
+      return { error }
+    })
   }
 
   if (sets === null && failed) return <LoadError what="your sets" onRetry={retry} />

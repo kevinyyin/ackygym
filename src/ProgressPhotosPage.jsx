@@ -213,13 +213,19 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
     action(photo)
   }
 
-  // Single and bulk deletes share one path: the files first, then the rows.
+  // Single and bulk deletes share one path: the files first, then the rows, so a
+  // failure leaves something to try again from. An app being closed has no time
+  // for a second request, so there both go at once.
   function stagePhotoDelete(ids, paths, message) {
     stageDelete({
       ids,
       message,
-      commit: async (isForeground) => {
+      commit: async (isForeground, isClosing) => {
         if (isForeground) onError('')
+
+        const deleteRows = async () =>
+          supabase.from('progress_photos').delete().in('id', ids).eq('user_id', userId)
+        const sentRows = isClosing ? deleteRows() : null
 
         const { error: removeError } = await supabase.storage.from(BUCKET).remove(paths)
         if (removeError) {
@@ -228,11 +234,7 @@ function ProgressPhotosPage({ profiles, userId, onError }) {
           return false
         }
 
-        const { error: deleteError } = await supabase
-          .from('progress_photos')
-          .delete()
-          .in('id', ids)
-          .eq('user_id', userId)
+        const { error: deleteError } = await (sentRows ?? deleteRows())
 
         if (deleteError) {
           if (isForeground) onError(deleteError.message)

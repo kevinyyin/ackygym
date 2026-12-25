@@ -4,6 +4,7 @@ import { prTracker } from './pr'
 import { fetchAll } from './fetchAll'
 import { findSaved } from './savedMatch'
 import { withTimeLimit } from './timeLimit'
+import { clearStalePr, markPrsStale, stalePrs } from './stalePrs'
 
 // Calls run one at a time: the UI no longer waits on a save before allowing
 // the next tap, and overlapping calls would each create today's workout or
@@ -154,7 +155,7 @@ export function byDateThenId(a, b) {
 // order — needed after an edit or delete, since is_pr is only ever computed
 // once at insert time above and would otherwise go stale (e.g. deleting the
 // PR set should promote the next-highest one).
-export async function recomputeIsPr(userId, exerciseId) {
+async function recomputeIsPr(userId, exerciseId) {
   const { data, error } = await fetchAll(() =>
     supabase
       .from('sets')
@@ -178,4 +179,30 @@ export async function recomputeIsPr(userId, exerciseId) {
     changed.map((set) => supabase.from('sets').update({ is_pr: set.isPr }).eq('id', set.id))
   )
   return { error: results.find((r) => r.error)?.error ?? null }
+}
+
+// Redoes the PR flags that edits and deletes left behind, including one cut
+// short by closing the app. An exercise that fails stays on the list for the next time.
+export async function recomputeStalePrs(userId) {
+  const results = await Promise.all(
+    stalePrs(userId).map(async (exerciseId) => {
+      const { error } = await recomputeIsPr(userId, exerciseId)
+      if (!error) clearStalePr(userId, exerciseId)
+      return error
+    })
+  )
+  return { error: results.find(Boolean) ?? null, count: results.length }
+}
+
+// For an edit or delete of sets: write, then hand the trophy to whichever set is
+// best now. Marked before the write because closing the app can end this any time
+// after it, and again once it has answered because reopening may have redone the
+// flags while the write was still on its way.
+export async function writeAndMovePrs(userId, exerciseIds, write) {
+  markPrsStale(userId, exerciseIds)
+  const { error } = await write()
+  markPrsStale(userId, exerciseIds)
+  if (error) return { error, prError: null }
+  const { error: prError } = await recomputeStalePrs(userId)
+  return { error: null, prError }
 }

@@ -41,13 +41,13 @@ function notify(key) {
   store.listeners.forEach((listener) => listener())
 }
 
-async function runCommit(key, { ids, commit }) {
+async function runCommit(key, { ids, commit }, isClosing) {
   const store = getStore(key)
   ids.forEach((id) => store.deleted.add(id))
   notify(key)
   let failed = true
   try {
-    failed = (await commit(isForeground(key))) === false
+    failed = (await commit(isForeground(key), isClosing)) === false
   } finally {
     if (failed) {
       ids.forEach((id) => store.deleted.delete(id))
@@ -82,23 +82,23 @@ function isForeground(key) {
   return getStore(key).mountedCount > 0
 }
 
-function commitPending(key) {
+function commitPending(key, isClosing = false) {
   const store = getStore(key)
   if (!store.pending) return
   clearTimeout(store.timeoutId)
   const staged = store.pending
   store.pending = null
-  return runCommit(key, staged)
+  return runCommit(key, staged, isClosing)
 }
 
 // Once the app is hidden the phone may close it before the timer fires, and
 // the "deleted" item would be back next time. So leaving the app ends the Undo.
 // Resolves once they are done.
-export function commitAll() {
-  return Promise.allSettled([...stores.keys()].map(commitPending))
+export function commitAll({ isClosing = false } = {}) {
+  return Promise.allSettled([...stores.keys()].map((key) => commitPending(key, isClosing)))
 }
-document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && commitAll())
-window.addEventListener('pagehide', commitAll)
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && commitAll({ isClosing: true }))
+window.addEventListener('pagehide', () => commitAll({ isClosing: true }))
 
 function stageDeleteFor(key, { ids, message, commit }) {
   const store = getStore(key)
@@ -133,7 +133,8 @@ function undoFor(key) {
 // must never silently cancel a confirmed delete. `commit` is called with
 // `isForeground` (whether a component for this `key` is currently mounted)
 // so callers can skip surfacing errors through a page-level banner for a
-// delete that finished while nobody was looking at this feature.
+// delete that finished while nobody was looking at this feature, and with
+// `isClosing`: only requests sent before its first `await` are sure to go out.
 export function useDeferredDelete(key) {
   useEffect(() => {
     mount(key)
