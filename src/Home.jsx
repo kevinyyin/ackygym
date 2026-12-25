@@ -62,7 +62,7 @@ function Home({
   const [routinesLoaded, setRoutinesLoaded] = useCachedState('home:routinesLoaded', false)
   const [expandedTodaysUserIds, setExpandedTodaysUserIds] = useState(() => new Set())
   const selection = useSelection()
-  const { selectMode, selectedIds: selectedSetIds } = selection
+  const { selectedIds: selectedSetIds } = selection
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const { isPending, message, stageDelete, undo } = useDeferredDelete('home-sets')
   const unsavedSets = useUnsavedSets()
@@ -508,7 +508,7 @@ function Home({
             )
           })
         )}
-        {selectMode && selectedSetIds.size > 0 && (
+        {selectedSetIds.size > 0 && (
           <button
             type="button"
             onClick={() => setConfirmBulkDelete(true)}
