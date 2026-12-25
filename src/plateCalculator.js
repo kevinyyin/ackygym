@@ -4,9 +4,8 @@ export const STANDARD_SETUP = {
 }
 
 // The plates for the loadable weight nearest the target, above or below it.
-// `exact` is false when that isn't the target itself.
-export function calculatePlates(targetWeight, barWeight, availablePlates) {
-  const plates = [...availablePlates].sort((a, b) => b - a)
+// `exact` is false when that isn't the target itself. `plates` go heaviest first.
+export function calculatePlates(targetWeight, barWeight, plates) {
   // Every plate in a standard set is a multiple of the smallest, so each side can be any multiple of it.
   const step = plates.at(-1)
   const perSide = Math.max(0, Math.round((targetWeight - barWeight) / 2 / step) * step)
