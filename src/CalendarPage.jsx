@@ -425,7 +425,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
         <div className="flex items-center justify-center gap-3">
           <button
             type="button"
-            onClick={() => setMonthCursor((m) => startOfMonth(new Date(m.getFullYear(), m.getMonth() - 1, 1)))}
+            onClick={() => setMonthCursor((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
             disabled={!canGoPrevMonth}
             aria-label="Previous month"
             className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-chalk active:bg-surface-2 disabled:opacity-30"
@@ -437,7 +437,7 @@ function CalendarPage({ profiles, userId, weightUnit, onError }) {
           </p>
           <button
             type="button"
-            onClick={() => setMonthCursor((m) => startOfMonth(new Date(m.getFullYear(), m.getMonth() + 1, 1)))}
+            onClick={() => setMonthCursor((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
             disabled={!canGoNextMonth}
             aria-label="Next month"
             className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-chalk active:bg-surface-2 disabled:opacity-30"
